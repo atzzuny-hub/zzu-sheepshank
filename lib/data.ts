@@ -116,10 +116,21 @@ export async function getChecksOn(date: string) {
   const rows = await ok(sb().from("checks").select("action_id").eq("date", date));
   return new Set((rows ?? []).map((r) => r.action_id as string));
 }
+// 조건에 맞는 줄을 끝까지 받습니다. 한 번에 받을 수 있는 줄 수가 1000줄이라, 그보다 많으면 이어서 더 받습니다.
+// page 는 "몇 번째 줄부터 몇 번째 줄까지"를 묻는 물음을 만들어 주는 함수이고, 줄의 순서가 늘 같게 정해져 있어야 합니다
+async function allRows<T>(page: (from: number, to: number) => PromiseLike<{ data: T[] | null; error: { message: string } | null }>) {
+  const SIZE = 1000, out: T[] = [];
+  for (let at = 0; ; at += SIZE) {
+    const rows = await ok(page(at, at + SIZE - 1));
+    out.push(...(rows ?? []));
+    if (!rows || rows.length < SIZE) return out;
+  }
+}
+
 // 날짜 구간의 시간 기록 (날짜순). 건강 화면이 운동 시간을 셀 때 씁니다
 export async function getTimelogs(from: string, to: string) {
-  const rows = await ok(sb().from("timelogs").select("date,tasks,slots").gte("date", from).lte("date", to).order("date"));
-  return (rows ?? []).map((r) => ({ date: String(r.date), tasks: (r.tasks ?? []) as TimeTask[], slots: (r.slots ?? {}) as Record<string, string> }));
+  const rows = await allRows((a, b) => sb().from("timelogs").select("date,tasks,slots").gte("date", from).lte("date", to).order("date").range(a, b));
+  return rows.map((r) => ({ date: String(r.date), tasks: (r.tasks ?? []) as TimeTask[], slots: (r.slots ?? {}) as Record<string, string> }));
 }
 
 /* ---------- 건강 ---------- */
@@ -129,8 +140,9 @@ export async function getFuture() {
   return (r?.future_date as string | null) ?? "";
 }
 export async function getGlucose(from: string, to: string): Promise<Glucose[]> {
-  const rows = await ok(sb().from("glucose").select("id,date,at,value,kind,memo").gte("date", from).lte("date", to).order("date").order("at").limit(5000));
-  return (rows ?? []).map((r) => ({ id: r.id as string, date: String(r.date), at: r.at ?? "", value: Number(r.value), kind: r.kind ?? "", memo: r.memo ?? "" }));
+  const rows = await allRows((a, b) =>
+    sb().from("glucose").select("id,date,at,value,kind,memo").gte("date", from).lte("date", to).order("date").order("at").order("id").range(a, b));
+  return rows.map((r) => ({ id: r.id as string, date: String(r.date), at: r.at ?? "", value: Number(r.value), kind: r.kind ?? "", memo: r.memo ?? "" }));
 }
 // 새 기록을 넣고, 데이터베이스가 지어 준 id 를 돌려줍니다
 async function insertRow(table: "glucose" | "weights", row: object) {
@@ -143,8 +155,9 @@ export const updateGlucose = (id: string, g: Omit<Glucose, "id">) => ok(sb().fro
 export const deleteGlucose = (id: string) => ok(sb().from("glucose").delete().eq("id", id));
 
 export async function getWeights(from: string, to: string): Promise<Weight[]> {
-  const rows = await ok(sb().from("weights").select("id,date,at,value,memo").gte("date", from).lte("date", to).order("date").order("at").limit(5000));
-  return (rows ?? []).map((r) => ({ id: r.id as string, date: String(r.date), at: r.at ?? "", value: Number(r.value), memo: r.memo ?? "" }));
+  const rows = await allRows((a, b) =>
+    sb().from("weights").select("id,date,at,value,memo").gte("date", from).lte("date", to).order("date").order("at").order("id").range(a, b));
+  return rows.map((r) => ({ id: r.id as string, date: String(r.date), at: r.at ?? "", value: Number(r.value), memo: r.memo ?? "" }));
 }
 export const addWeight = (w: Omit<Weight, "id">) => insertRow("weights", w);
 export const updateWeight = (id: string, w: Omit<Weight, "id">) => ok(sb().from("weights").update(w).eq("id", id));
