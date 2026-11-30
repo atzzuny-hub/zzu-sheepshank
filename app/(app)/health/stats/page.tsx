@@ -8,7 +8,7 @@ import TrendGraph, { BarGraph, GroupBars } from "@/components/HealthCharts";
 import { Missing } from "@/components/HealthParts";
 import { getGlucose, getGoals, getTimelogs, getWeights } from "@/lib/data";
 import {
-  KIND_NAME, NO_GOALS, bandOf, between, bucketed, dayAgo, healthCsv, mean, monthDay, noTable, periodOf, shiftMonth, summary,
+  KIND_NAME, NO_GOALS, addDays, bandOf, between, bucketed, dayAgo, healthCsv, mean, monthDay, noTable, periodOf, shiftMonth, summary,
   type Glucose, type Goals, type Period, type PeriodKind, type Weight,
 } from "@/lib/health";
 import { MOVE, MOVE_AREA, cellsOf, fmt } from "@/lib/time";
@@ -89,6 +89,12 @@ export default function HealthStats() {
   if (!data) return <section className="he">{head}</section>;
 
   const D = data.P, end = D.to < today ? D.to : today; // end: 그 기간 가운데 지나간 마지막 날
+  const elapsed = D.from <= end ? daysFromTo(D.from, end) : 0; // 그 기간에서 오늘까지 지나간 날 수
+  // 아직 지나는 중인 기간의 '모은 양'(운동 시간)은 앞 기간 전체가 아니라, 앞 기간의 같은 날 수만큼과 견줍니다.
+  // 12월 3일에 보는 12월은 11월 한 달이 아니라 11월 1~3일과 견주어야, 달 초마다 크게 줄어든 것처럼 보이지 않습니다
+  const running = D.from <= today && today < D.to;
+  const sameDays = addDays(D.prev.from, elapsed - 1), prevTo = running && sameDays < D.prev.to ? sameDays : D.prev.to;
+  const versus = running ? `${D.prev.name} 이맘때` : D.prev.name;
   /* ----- 혈당 ----- */
   const g = between(data.glucose, D.from, D.to), gs = summary(g), gPrev = summary(between(data.glucose, D.prev.from, D.prev.to));
   const gDelta = gs.avg != null && gPrev.avg != null ? Math.round(gs.avg) - Math.round(gPrev.avg) : null;
@@ -101,10 +107,11 @@ export default function HealthStats() {
   /* ----- 운동: 시간 화면에서 운동 영역의 색으로 적은 시간 ----- */
   const by = moves?.P === D ? moves.by : null; // 아직 불러오는 중이면 null
   const cellsIn = (from: string, to: string) => { let s = 0; by?.forEach((c, d) => { if (d >= from && d <= to) s += c; }); return s; };
-  const mNow = cellsIn(D.from, D.to), mPrev = cellsIn(D.prev.from, D.prev.to), mDelta = mNow - mPrev;
+  const mNow = cellsIn(D.from, D.to), mPrev = cellsIn(D.prev.from, prevTo), mDelta = mNow - mPrev;
   let best = { date: "", cells: 0 }; // 가장 많이 운동한 날
   by?.forEach((c, d) => { if (d >= D.from && d <= D.to && c > best.cells) best = { date: d, cells: c }; });
-  const perWeek = D.from <= end ? Math.round(mNow / (daysFromTo(D.from, end) / 7)) : 0; // 한 주에 몇 칸꼴인지 (지나간 날로만 셉니다)
+  // 한 주에 몇 칸꼴인지. 지나간 날로만 세고, 이레가 지나기 전에는 내지 않습니다 (하루치에 7을 곱한 숫자가 되기 때문에)
+  const perWeek = elapsed >= 7 ? Math.round(mNow / (elapsed / 7)) : null;
   const pct = mPrev > 0 ? Math.round((mDelta / mPrev) * 100) : null;
 
   /* ----- 변화 요약: 묶음마다 혈당 평균, 몸무게 평균, 하루에 운동한 분 ----- */
@@ -125,8 +132,9 @@ export default function HealthStats() {
     : wDelta === 0 ? `몸무게 평균이 ${D.prev.name} 그대로예요 (${ws.avg.toFixed(1)}kg).`
     : `몸무게 평균이 ${D.prev.name}보다 ${Math.abs(wDelta).toFixed(1)}kg ${wDelta < 0 ? "줄었어요" : "늘었어요"}.`);
   if (by && mNow > 0) tips.push(pct == null ? `운동 시간은 모두 ${fmt(mNow)}이에요.`
-    : pct === 0 ? `운동 시간이 ${D.prev.name} 그대로예요 (${fmt(mNow)}).`
-    : `운동 시간이 ${D.prev.name}보다 ${Math.abs(pct)}% ${pct > 0 ? "늘었어요" : "줄었어요"} (${fmt(mNow)}).`);
+    : pct === 0 ? `운동 시간이 ${versus} 그대로예요 (${fmt(mNow)}).`
+    : `운동 시간이 ${versus}보다 ${Math.abs(pct)}% ${pct > 0 ? "늘었어요" : "줄었어요"} (${fmt(mNow)}).`);
+  else if (by && mPrev > 0) tips.push(`${running ? "운동 기록은 아직 없어요" : "운동 기록은 없어요"}. ${versus}에는 ${fmt(mPrev)}이었어요.`);
   const noted = new Set([...g, ...w].map((r) => r.date)).size; // 혈당이나 몸무게를 적은 날의 수
 
   /* ----- 내려받기: 이 기간의 기록을 엑셀에서 열 수 있는 파일(CSV)로 ----- */
@@ -173,7 +181,10 @@ export default function HealthStats() {
             <span className="lbl"><Icon name="move" />운동 시간 <small>{MOVE_AREA}</small></span>
             <p className="he-num">
               {by ? fmt(mNow) : "–"}
-              {by && mDelta !== 0 && <span className={`hgain${mDelta < 0 ? " mute" : ""}`}>{mDelta > 0 ? "▲ +" : "▼ −"}{fmt(Math.abs(mDelta))}</span>}
+              {by && mDelta !== 0 && (
+                <span className={`hgain${mDelta < 0 ? " mute" : ""}`} title={`견준 것: ${versus} ${fmt(mPrev)}`}
+                  aria-label={`${versus}보다 ${fmt(Math.abs(mDelta))} ${mDelta > 0 ? "더" : "덜"}`}>{mDelta > 0 ? "▲ +" : "▼ −"}{fmt(Math.abs(mDelta))}</span>
+              )}
             </p>
             <span className="he-side"><span>하루 최대 <b>{best.cells ? fmt(best.cells) : "–"}</b></span></span>
           </section>
@@ -209,7 +220,7 @@ export default function HealthStats() {
               : <div className="bgraph" style={{ minHeight: 200 }}><p className="msg">불러오는 중…</p></div>}
             {trio([
               ["총 운동 시간", by && mNow ? fmt(mNow) : none],
-              ["주 평균", by && mNow ? fmt(perWeek) : none],
+              ["주 평균", by && mNow && perWeek != null ? fmt(perWeek) : none, by && mNow && perWeek == null ? "7일 지나면 보여요" : undefined],
               ["하루 최대", best.cells ? fmt(best.cells) : none, best.cells ? monthDay(best.date) : undefined],
             ])}
           </section>

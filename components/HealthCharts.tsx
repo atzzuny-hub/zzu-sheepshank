@@ -133,7 +133,8 @@ export function Ring({ ratio, tone, children }: { ratio: number; tone?: "up" | "
     <span className={`ring${tone ? ` ${tone}` : ""}`}>
       <svg viewBox="0 0 100 100" aria-hidden="true">
         <circle className="bg" cx="50" cy="50" r="40" />
-        <circle cx="50" cy="50" r="40" strokeDasharray={`${(r * C).toFixed(1)} ${C.toFixed(1)}`} />
+        {/* 끝이 둥근 선이라 길이가 0 이어도 점이 찍힙니다. 0 일 때는 아예 그리지 않습니다 */}
+        {r > 0 && <circle cx="50" cy="50" r="40" strokeDasharray={`${(r * C).toFixed(1)} ${C.toFixed(1)}`} />}
       </svg>
       <b>{children}</b>
     </span>
