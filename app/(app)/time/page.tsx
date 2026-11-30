@@ -9,6 +9,9 @@ import { WD, p2, ymd, type Area } from "@/lib/util";
 const RING = 2 * Math.PI * 46; // 시간 통계 고리의 둘레 (반지름 46)
 const ERASE = "__erase";
 type Form = { task: string; from: number; len: number; orig?: Block }; // 폰에서 적거나 고치는 기록 하나
+// 계획에서 온 일을 그날의 체크(노트와 메인에서 한 것)와 맞춥니다: 체크돼 있으면 ✓, 체크가 풀렸으면 ✓ 를 지움
+const synced = (t: TimeTask, done: Set<string>): TimeTask =>
+  !t.ref ? t : done.has(t.ref) ? { ...t, state: 1 } : t.state === 1 ? { ...t, state: 0 } : t;
 
 export default function TimePage() {
   const { uid, queue, setStatus } = useApp();
@@ -47,8 +50,7 @@ export default function TimePage() {
     Promise.all([getTimelog(date), getChecksOn(date), getTimelog(ymd(before.getFullYear(), before.getMonth(), before.getDate()))])
       .then(([r, done, prev]) => {
         if (!on) return;
-        // 노트에서 체크한 것과 맞춥니다: 체크돼 있으면 ✓, 체크가 풀렸으면 ✓ 를 지움
-        r.tasks = r.tasks.map((t) => (!t.ref ? t : done.has(t.ref) ? { ...t, state: 1 } : t.state === 1 ? { ...t, state: 0 } : t));
+        r.tasks = r.tasks.map((t) => synced(t, done));
         live.current = r; setTasks(r.tasks); setSlots(r.slots);
         setChecked(done); setPrevFocus(focusCells(prev.tasks, prev.slots));
         setPen(r.tasks[0]?.id ?? null); setReady(true);
@@ -119,7 +121,8 @@ export default function TimePage() {
         id: Math.random().toString(36).slice(2, 10), text: k.text.trim(), color: colorOf.get(k.text.trim())!, state: 0, ref: k.id,
       }));
       if (!keys.length) { setStatus("계획에 별표로 뽑은 일이 아직 없어요."); return; }
-      commit({ tasks: [...kept, ...add] });
+      // 오늘 이미 체크한 일은 불러오자마자 ✓ 로 보이게 합니다
+      commit({ tasks: [...kept, ...add].map((t) => synced(t, checked)) });
       if (!pen && add[0]) setPen(add[0].id);
     } catch { setStatus("계획을 불러오지 못했어요."); }
   }
