@@ -12,7 +12,7 @@ import {
   type Glucose, type Goals, type Period, type PeriodKind, type Weight,
 } from "@/lib/health";
 import { MOVE, MOVE_AREA, cellsOf, fmt } from "@/lib/time";
-import { todayParts } from "@/lib/util";
+import { useToday } from "@/lib/today";
 
 const KINDS: PeriodKind[] = ["month", "quarter", "year"];
 const r1 = (v: number) => Math.round(v * 10) / 10;
@@ -22,7 +22,7 @@ const daysFromTo = (from: string, to: string) => Math.round((Date.parse(to) - Da
 // 건강 통계: 한 달(또는 한 분기, 한 해)의 혈당·몸무게·운동을 바로 앞의 같은 기간과 견주어 보여 줍니다
 export default function HealthStats() {
   const { setStatus } = useApp();
-  const t = useMemo(todayParts, []);
+  const t = useToday();
   const today = dayAgo(t, 0);
   const [kind, setKind] = useState<PeriodKind>("month");
   const [at, setAt] = useState({ y: t.y, m: t.m }); // 고른 기간 안의 한 달
@@ -32,6 +32,13 @@ export default function HealthStats() {
   const [moves, setMoves] = useState<{ P: Period; by: Map<string, number> } | null>(null); // 날짜마다 운동한 칸 수(10분이 한 칸)
   const [missing, setMissing] = useState(false);
   const P = useMemo(() => periodOf(kind, at.y, at.m), [kind, at]);
+  // 화면을 켜 둔 채 달(분기, 해)이 넘어가면, 지금 기간을 보고 있던 때에만 새 기간으로 옮깁니다 (지난 기간을 보던 중이면 그대로 둡니다)
+  const [seen, setSeen] = useState(t);
+  if (seen !== t) {
+    setSeen(t);
+    const was = periodOf(kind, seen.y, seen.m), now = periodOf(kind, t.y, t.m);
+    if (P.y === was.y && P.m === was.m && (now.y !== was.y || now.m !== was.m)) setAt({ y: t.y, m: t.m });
+  }
 
   useEffect(() => {
     let live = true;

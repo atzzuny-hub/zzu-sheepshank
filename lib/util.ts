@@ -4,10 +4,7 @@ export const p2 = (n: number) => String(n).padStart(2, "0");
 export const ymd = (y: number, m: number, d: number) => `${y}-${p2(m + 1)}-${p2(d)}`;
 export const ym = (y: number, m: number) => `${y}-${p2(m + 1)}`;
 export const daysIn = (y: number, m: number) => new Date(y, m + 1, 0).getDate();
-export function todayParts() {
-  const n = new Date();
-  return { y: n.getFullYear(), m: n.getMonth(), d: n.getDate() };
-}
+// 오늘 날짜는 lib/today.ts 의 useToday() 로 얻습니다 (화면을 켜 둔 채 날이 바뀌어도 따라가도록)
 
 export type Area = { id: string; name: string; sort: number };
 export type Action = { id: string; area_id: string | null; text: string; is_key: boolean; sort: number };

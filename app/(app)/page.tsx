@@ -1,6 +1,6 @@
 "use client";
 import Link from "next/link";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useApp } from "@/components/Shell";
 import Knot, { XMark } from "@/components/Knot";
 import Icon from "@/components/Icons";
@@ -9,8 +9,9 @@ import RateGraph, { GRAPH_DAYS } from "@/components/RateGraph";
 import {
   getChecksBetween, getJournal, getKeyActions, getMonth, getPlan, getTimelog, saveNote, setCheck, type TimeTask,
 } from "@/lib/data";
-import { FOCUS_AREA, NEXT, areaColor, clock, colorName, dayLayout, fmt, focusCells } from "@/lib/time";
-import { WD, daysIn, dday, todayParts, ym, ymd, type Action, type Area, type Journal } from "@/lib/util";
+import { FOCUS_AREA, NEXT, START, areaColor, clock, colorName, dayLayout, fmt, focusCells } from "@/lib/time";
+import { useToday } from "@/lib/today";
+import { WD, daysIn, dday, ym, ymd, type Action, type Area, type Journal } from "@/lib/util";
 
 // 모멘텀 카드의 문구. 1·2·3 은 이제 쓸 단계, 0 은 세 단계를 다 쓴 날
 const WRITE = [
@@ -23,8 +24,9 @@ const LOGS = 5; // 오늘 시간 카드에 보여 주는 기록의 수. 더 많�
 
 export default function Home() {
   const { uid, queue, setStatus } = useApp();
-  const t = useMemo(todayParts, []);
+  const t = useToday();
   const date = ymd(t.y, t.m, t.d);
+  const tl = useToday({ startHour: START }), logDate = ymd(tl.y, tl.m, tl.d); // 시간 기록의 하루는 새벽 4시에 바뀝니다
   const [ready, setReady] = useState(false);
   const [areas, setAreas] = useState<Area[]>([]);
   const [habits, setHabits] = useState<Action[]>([]);
@@ -42,6 +44,18 @@ export default function Home() {
   const [prevFocus, setPrevFocus] = useState(0);
   const [cat, setCat] = useState<string | null>(null);
   const edited = useRef(false);
+  // 화면을 켜 둔 채 날이 바뀌면 노트 카드도 따라갑니다. 달력이 이번 달을 보여 주고 있던 때에만 옮기고(다른 달을 넘겨 보던 중이면 그대로 둡니다),
+  // 고른 날은 오늘을 고르고 있었거나 달이 넘어갔을 때 새 오늘로 옮깁니다
+  const [seen, setSeen] = useState(t);
+  if (seen !== t) {
+    setSeen(t);
+    const rolled = seen.y !== t.y || seen.m !== t.m;
+    if (rolled) { setNotes({}); setPhrase(""); } // 새 달 것을 불러올 때까지, 지난달의 한 줄과 문구가 새 달 것으로 비치지 않게 비워 둡니다
+    if (view.y === seen.y && view.m === seen.m) {
+      if (rolled) setView({ y: t.y, m: t.m });
+      if (rolled || sel === seen.d) setSel(t.d);
+    }
+  }
 
   useEffect(() => {
     let live = true;
@@ -63,12 +77,12 @@ export default function Home() {
   // 시간 기록은 카드 두 군데에만 쓰여서, 못 불러와도 화면을 막지 않습니다
   useEffect(() => {
     let live = true;
-    const y = new Date(t.y, t.m, t.d - 1); // 집중 시간을 견줄 어제
-    Promise.all([getTimelog(date), getTimelog(ymd(y.getFullYear(), y.getMonth(), y.getDate()))])
+    const y = new Date(tl.y, tl.m, tl.d - 1); // 집중 시간을 견줄 어제
+    Promise.all([getTimelog(logDate), getTimelog(ymd(y.getFullYear(), y.getMonth(), y.getDate()))])
       .then(([now, prev]) => { if (live) { setLog(now); setPrevFocus(focusCells(prev.tasks, prev.slots)); } })
       .catch(() => {});
     return () => { live = false; };
-  }, [t, date]);
+  }, [tl, logDate]);
   const thisMonth = view.y === t.y && view.m === t.m, vkey = ym(view.y, view.m);
   useEffect(() => {
     if (thisMonth) return;
@@ -129,6 +143,8 @@ export default function Home() {
   const blocks = lay ? lay.blocks.filter((b) => !pick || colorOf(b.id) === pick) : [];
   const spent = blocks.reduce((n, b) => n + b.len, 0);
   const focus = log ? focusCells(log.tasks, log.slots) : 0, gain = focus - prevFocus; // 어제보다 늘어난 집중 시간 (칸 수)
+  // 자정부터 새벽 4시까지는 시간 기록이 아직 어제 날짜의 표에 이어집니다. 이때는 자정 앞의 기록에 '어제'를 붙여 구분합니다
+  const late = logDate !== date;
 
   return (
     <section className="home">
@@ -278,7 +294,7 @@ export default function Home() {
                 {blocks.length > LOGS && <li className="hl-more"><Link href="/time">앞의 기록 {blocks.length - LOGS}개 더 보기</Link></li>}
                 {blocks.slice(-LOGS).map((b) => (
                   <li key={b.from}>
-                    <time>{clock(b.from)}{b.from >= NEXT && <small>다음 날</small>}</time>
+                    <time>{clock(b.from)}{late ? b.from < NEXT && <small>어제</small> : b.from >= NEXT && <small>다음 날</small>}</time>
                     <i style={{ background: colorOf(b.id) }} />
                     <span className="nm">{lay!.byId.get(b.id)!.text || "이름 없음"}<small>({fmt(b.len)})</small></span>
                   </li>

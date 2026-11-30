@@ -1,18 +1,18 @@
 "use client";
 import Link from "next/link";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useState } from "react";
 import TrendGraph from "@/components/HealthCharts";
 import { Missing, WeightSheet, useWeights } from "@/components/HealthParts";
 import { getGoals } from "@/lib/data";
 import { NO_GOALS, SPANS, clock12, daily, dayAgo, dayName, newestFirst, within, type Goals, type Weight } from "@/lib/health";
-import { todayParts } from "@/lib/util";
+import { useToday } from "@/lib/today";
 
 const r1 = (v: number) => Math.round(v * 10) / 10;
 const signed = (v: number) => `${v > 0 ? "+" : "−"}${Math.abs(v).toFixed(1)}`;
 
 // 몸무게 상세: 가장 최근 값과 앞의 기록과의 차이, 기간별 그래프, 그 기간에 적은 기록들
 export default function WeightPage() {
-  const t = useMemo(todayParts, []);
+  const t = useToday();
   const today = dayAgo(t, 0);
   const wei = useWeights(t);
   const [goals, setGoals] = useState<Goals>(NO_GOALS);

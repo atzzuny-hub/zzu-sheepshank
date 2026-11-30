@@ -1,19 +1,31 @@
 "use client";
 import Link from "next/link";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useApp } from "@/components/Shell";
 import { XMark } from "@/components/Knot";
 import OrderButton from "@/components/OrderButton";
 import { getKeyActions, getMonth, saveNote, savePhrase, setCheck } from "@/lib/data";
-import { WD, daysIn, todayParts, ym, ymd, type Action } from "@/lib/util";
+import { useToday } from "@/lib/today";
+import { WD, daysIn, ym, ymd, type Action } from "@/lib/util";
 
 const ROW = 40;
 
 export default function NotePage() {
   const { uid, queue, setStatus } = useApp();
-  const today = useMemo(todayParts, []);
+  const today = useToday();
   const [view, setView] = useState({ y: today.y, m: today.m });
   const [sel, setSel] = useState(today.d); // 폰의 달력에서 고른 날. 달을 넘겨도 같은 날짜를 고른 채로 둡니다
+  // 화면을 켜 둔 채 날이 바뀌면, 이번 달을 보고 있던 때에만 따라갑니다 (다른 달을 넘겨 보던 중이면 그대로 둡니다).
+  // 달이 넘어갔으면 새 달로 옮기고, 고른 날은 오늘을 고르고 있었거나 달이 넘어갔을 때 새 오늘로 옮깁니다
+  const [seen, setSeen] = useState(today);
+  if (seen !== today) {
+    setSeen(today);
+    if (view.y === seen.y && view.m === seen.m) {
+      const rolled = seen.y !== today.y || seen.m !== today.m;
+      if (rolled) setView({ y: today.y, m: today.m });
+      if (rolled || sel === seen.d) setSel(today.d);
+    }
+  }
   const [habits, setHabits] = useState<Action[]>([]);
   const [notes, setNotes] = useState<Record<number, string>>({});
   const [checks, setChecks] = useState<Set<string>>(new Set());

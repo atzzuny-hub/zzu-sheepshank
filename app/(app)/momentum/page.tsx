@@ -1,10 +1,11 @@
 "use client";
-import { Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { Suspense, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { useApp } from "@/components/Shell";
 import RecentMomentum from "@/components/RecentMomentum";
 import { getJournal, saveJournal } from "@/lib/data";
-import { WD, p2, todayParts, ymd, type Journal } from "@/lib/util";
+import { useToday } from "@/lib/today";
+import { WD, p2, ymd, type Journal } from "@/lib/util";
 
 const STEPS = [
   { k: "pour", role: "내면아이", name: "쏟아내기", ph: "지금 떠오르는 말부터 적어요",
@@ -17,7 +18,7 @@ const STEPS = [
 const ASKS = ["만약 내가 이랬으면 어땠을까?", "그 일로 내가 알게 된 사실은 무엇일까?", "그 일로 내가 성장한 점은 무엇일까?"];
 const EMPTY: Journal = { pour: "", listen: "", teach: "" };
 
-type Day = ReturnType<typeof todayParts>;
+type Day = { y: number; m: number; d: number };
 // 주소의 ?date=2026-11-03 을 날짜로 읽습니다. 없거나, 없는 날짜이거나, 내일 이후이면 오늘입니다.
 function dayFrom(s: string | null, today: Day): Day {
   const hit = /^(\d{4})-(\d{2})-(\d{2})$/.exec(s ?? "");
@@ -29,7 +30,9 @@ function dayFrom(s: string | null, today: Day): Day {
 
 function Momentum() {
   const { uid, queue, setStatus } = useApp();
-  const today = useMemo(todayParts, []);
+  // 자정을 넘겨 쓰는 중에 종이가 다음 날 것으로 바뀌면 안 되므로, 30분 동안 손을 대지 않았을 때에만 '오늘'을 새 날짜로 바꿉니다.
+  // (바뀐 뒤에도 쓰던 글은 그 날짜에 그대로 있고, ‹ 로 돌아가 이어 쓸 수 있습니다)
+  const today = useToday({ idle: 30 });
   const sp = useSearchParams();
   const start = Math.min(3, Math.max(1, Number(sp.get("step")) || 1));
   // 보여 줄 날은 주소가 정합니다. 그래서 아래 목록에서 누른 날도, ‹ › 로 옮긴 날도 주소만 보면 알 수 있습니다.

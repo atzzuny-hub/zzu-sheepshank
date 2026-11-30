@@ -1,10 +1,11 @@
 "use client";
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useApp } from "@/components/Shell";
 import {
   addAction, addArea, deleteAction, deleteArea, getPlan, renameArea, saveFuture, updateAction,
 } from "@/lib/data";
-import { MAX_KEYS, todayParts, type Action, type Area } from "@/lib/util";
+import { useToday } from "@/lib/today";
+import { MAX_KEYS, type Action, type Area } from "@/lib/util";
 
 function Star() {
   return (
@@ -16,7 +17,7 @@ function Star() {
 
 export default function PlanPage() {
   const { uid, queue, setStatus } = useApp();
-  const today = useMemo(todayParts, []);
+  const today = useToday();
   const [areas, setAreas] = useState<Area[]>([]);
   const [actions, setActions] = useState<Action[]>([]);
   const [future, setFuture] = useState("");

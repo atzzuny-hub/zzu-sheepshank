@@ -1,6 +1,6 @@
 "use client";
 import Link from "next/link";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useState } from "react";
 import { useApp } from "@/components/Shell";
 import Icon from "@/components/Icons";
 import NightSky from "@/components/NightSky";
@@ -11,14 +11,15 @@ import {
   BAND_NAME, KEEP, NO_GOALS, SPANS, bandOf, clock12, daily, dayAgo, mean, newestFirst, within, type Glucose, type Goals, type Weight,
 } from "@/lib/health";
 import { MOVE, MOVE_AREA, PER, cellsOf, clock, dayLayout, fmt } from "@/lib/time";
-import { WD, dday, todayParts } from "@/lib/util";
+import { useToday } from "@/lib/today";
+import { WD, dday } from "@/lib/util";
 
 const r1 = (v: number) => Math.round(v * 10) / 10;
 const signed = (v: number, digits = 0) => `${v > 0 ? "+" : "−"}${Math.abs(v).toFixed(digits)}`; // +5, −0.3
 
 export default function HealthPage() {
   const { uid, queue, setStatus } = useApp();
-  const t = useMemo(todayParts, []);
+  const t = useToday();
   const today = dayAgo(t, 0);
   const glu = useGlucose(t), wei = useWeights(t);
   const [goals, setGoals] = useState<Goals>(NO_GOALS);
@@ -30,6 +31,9 @@ export default function HealthPage() {
   const [gForm, setGForm] = useState<{ record?: Glucose } | null>(null);
   const [wForm, setWForm] = useState<{ record?: Weight } | null>(null);
   const [goalOpen, setGoalOpen] = useState(false);
+  // 화면을 켜 둔 채 날이 바뀌면 메모 칸을 바로 비웁니다. 새 날의 메모를 불러오기 전에 어제 메모가 오늘 것으로 저장되면 안 됩니다
+  const [noteDay, setNoteDay] = useState(today);
+  if (noteDay !== today) { setNoteDay(today); setNote(""); }
 
   // 목표, 오늘의 메모, 남은 날, 시간 기록: 하나를 못 불러와도 나머지는 보이게 따로따로 불러옵니다
   useEffect(() => {

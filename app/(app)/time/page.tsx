@@ -1,9 +1,10 @@
 "use client";
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useApp } from "@/components/Shell";
 import { getChecksOn, getKeyActions, getPlan, getTimelog, saveTimelog, setCheck, type TimeTask } from "@/lib/data";
 import { ALL, COLORS, FOCUS, FOCUS_AREA, GRAY, NEXT, PER, START, areaColor, clock, colorName, dayLayout, fmt, focusCells, hourOf, type Block } from "@/lib/time";
-import { WD, p2, todayParts, ymd, type Area } from "@/lib/util";
+import { useToday } from "@/lib/today";
+import { WD, p2, ymd, type Area } from "@/lib/util";
 
 const RING = 2 * Math.PI * 46; // 시간 통계 고리의 둘레 (반지름 46)
 const ERASE = "__erase";
@@ -11,8 +12,16 @@ type Form = { task: string; from: number; len: number; orig?: Block }; // 폰에
 
 export default function TimePage() {
   const { uid, queue, setStatus } = useApp();
-  const today = useMemo(todayParts, []);
+  // 이 화면의 하루는 새벽 4시부터 다음 날 새벽 3시까지라, '오늘'도 자정이 아니라 새벽 4시에 바뀝니다.
+  // (밤 12시 반에 적는 기록은 어제 날짜의 표 아래쪽 '다음 날 0시' 칸에 들어가야 맞습니다)
+  const today = useToday({ startHour: START });
   const [day, setDay] = useState(today);
+  // 화면을 켜 둔 채 날이 바뀌면, 오늘을 보고 있던 때에만 새 오늘로 옮깁니다
+  const [seen, setSeen] = useState(today);
+  if (seen !== today) {
+    setSeen(today);
+    if (day.y === seen.y && day.m === seen.m && day.d === seen.d) setDay(today);
+  }
   const [tasks, setTasks] = useState<TimeTask[]>([]);
   const [slots, setSlots] = useState<Record<string, string>>({});
   const [pen, setPen] = useState<string | null>(null);
@@ -22,6 +31,7 @@ export default function TimePage() {
   const [checked, setChecked] = useState<Set<string>>(new Set());
   const [prevFocus, setPrevFocus] = useState(0);
   const [plan, setPlan] = useState<{ areas: Area[]; keys: string[] }>({ areas: [], keys: [] });
+  const [nowHour, setNowHour] = useState(() => new Date().getHours()); // 시간표에서 '지금' 표시를 할 줄
   const live = useRef({ tasks, slots });
   const painting = useRef<"paint" | "erase" | null>(null);
   const dlg = useRef<HTMLDialogElement>(null);
@@ -32,6 +42,7 @@ export default function TimePage() {
   useEffect(() => {
     let on = true;
     setReady(false);
+    dlg.current?.close(); // 기록 창을 연 채로 날이 넘어갔으면 닫습니다. 창에 고른 일은 앞의 날 것이라 새 날에 저장하면 안 됩니다
     const before = new Date(day.y, day.m, day.d - 1); // 집중 시간을 견줄 전날
     Promise.all([getTimelog(date), getChecksOn(date), getTimelog(ymd(before.getFullYear(), before.getMonth(), before.getDate()))])
       .then(([r, done, prev]) => {
@@ -52,6 +63,14 @@ export default function TimePage() {
       .then((p) => { if (on) setPlan({ areas: p.areas, keys: p.actions.filter((a) => a.is_key).map((a) => a.id) }); })
       .catch(() => {});
     return () => { on = false; };
+  }, []);
+  // 화면을 켜 둔 채 시간이 흘러도 '지금' 표시가 따라가도록, 1분마다 그리고 화면으로 돌아올 때 시각을 다시 봅니다
+  useEffect(() => {
+    const tick = () => setNowHour(new Date().getHours());
+    tick();
+    const id = setInterval(tick, 60_000);
+    document.addEventListener("visibilitychange", tick);
+    return () => { clearInterval(id); document.removeEventListener("visibilitychange", tick); };
   }, []);
   useEffect(() => {
     const stop = () => { painting.current = null; };
@@ -167,7 +186,6 @@ export default function TimePage() {
     if (best.len >= 2) (labels[best.row] ??= []).push({ col: best.col, len: best.len, text: byId.get(b.id)!.text });
   }
   const penTask = pen && pen !== ERASE ? byId.get(pen) : undefined;
-  const nowHour = new Date().getHours();
 
   /* ----- 맨 위 요약 ----- */
   const doneKeys = plan.keys.filter((id) => checked.has(id)).length; // 그날 지킨 일의 수

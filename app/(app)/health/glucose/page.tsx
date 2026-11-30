@@ -1,15 +1,15 @@
 "use client";
 import Link from "next/link";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useState } from "react";
 import TrendGraph from "@/components/HealthCharts";
 import { GlucoseSheet, Missing, useGlucose } from "@/components/HealthParts";
 import { getGoals } from "@/lib/data";
 import { BAND_NAME, NO_GOALS, SPANS, bandOf, clock12, daily, dayAgo, dayName, newestFirst, within, type Glucose, type Goals } from "@/lib/health";
-import { todayParts } from "@/lib/util";
+import { useToday } from "@/lib/today";
 
 // 혈당 상세: 가장 최근 값, 기간별 그래프, 그 기간에 적은 기록들. 기록을 누르면 고치거나 지웁니다
 export default function GlucosePage() {
-  const t = useMemo(todayParts, []);
+  const t = useToday();
   const today = dayAgo(t, 0);
   const glu = useGlucose(t);
   const [goals, setGoals] = useState<Goals>(NO_GOALS);
