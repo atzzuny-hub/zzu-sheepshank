@@ -1,6 +1,6 @@
 "use client";
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useApp } from "@/components/Shell";
 import Icon from "@/components/Icons";
 import NightSky from "@/components/NightSky";
@@ -31,6 +31,7 @@ export default function HealthPage() {
   const [gForm, setGForm] = useState<{ record?: Glucose } | null>(null);
   const [wForm, setWForm] = useState<{ record?: Weight } | null>(null);
   const [goalOpen, setGoalOpen] = useState(false);
+  const typed = useRef(false); // 메모를 불러오는 사이에 적기 시작했는지
   // 화면을 켜 둔 채 날이 바뀌면 메모 칸을 바로 비웁니다. 새 날의 메모를 불러오기 전에 어제 메모가 오늘 것으로 저장되면 안 됩니다
   const [noteDay, setNoteDay] = useState(today);
   if (noteDay !== today) { setNoteDay(today); setNote(""); }
@@ -39,7 +40,8 @@ export default function HealthPage() {
   useEffect(() => {
     let live = true;
     getGoals().then((g) => live && setGoals(g)).catch(() => {});
-    getHealthNote(today).then((n) => live && setNote(n)).catch(() => {});
+    typed.current = false;
+    getHealthNote(today).then((n) => live && !typed.current && setNote(n)).catch(() => {}); // 그 사이에 적기 시작했으면 덮지 않습니다
     getFuture().then((f) => live && setFuture(f)).catch(() => {});
     getTimelogs(dayAgo(t, KEEP - 1), today).then((r) => live && setLogs(r)).catch(() => live && setLogs([]));
     return () => { live = false; };
@@ -106,6 +108,7 @@ export default function HealthPage() {
     catch { setStatus("저장하지 못했어요. 다시 해 보세요."); return false; }
   }
   function onNote(v: string) {
+    typed.current = true;
     setNote(v);
     queue(`hnote:${today}`, () => saveHealthNote(uid, today, v));
   }

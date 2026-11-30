@@ -1,7 +1,8 @@
 "use client";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
+import { createContext, useContext, useEffect, useMemo, useRef, useState } from "react";
+import { onStatus, queue, sendNow, unsaved } from "@/lib/saves";
 import { sb, configured } from "@/lib/supabase";
 import Knot from "./Knot";
 import Sheep from "./Sheep";
@@ -15,10 +16,6 @@ export function useApp(): App {
   if (!v) throw new Error("Shell 안에서만 쓸 수 있습니다");
   return v;
 }
-
-// 저장을 잠깐 모았다가 한 번에 보냅니다. 화면을 옮겨도 타이머는 살아 있습니다.
-const timers = new Map<string, ReturnType<typeof setTimeout>>();
-let pending = 0;
 
 // 폰과 좁은 창에서는 앞의 여섯 개가 아래 탭바에 놓이고 소개는 메뉴(⋯) 안으로 들어갑니다.
 // 넓은 창에서는 일곱 개가 모두 왼쪽 옆줄에 놓입니다. 배치는 globals.css 의 "틀" 부분이 정합니다.
@@ -43,17 +40,31 @@ export default function Shell({ children }: { children: React.ReactNode }) {
     if (uid === null && path !== "/") router.replace("/login");
   }, [uid, path, router]);
 
-  const queue = useCallback((key: string, fn: () => Promise<unknown>) => {
-    const old = timers.get(key);
-    if (old) clearTimeout(old); else pending++;
-    setStatus("저장 중…");
-    timers.set(key, setTimeout(async () => {
-      timers.delete(key);
-      try { await fn(); pending--; if (pending <= 0) { pending = 0; setStatus("저장됨"); } }
-      catch { pending--; setStatus("저장하지 못했어요. 잠시 뒤 다시 고쳐 보세요."); }
-    }, 600));
+  // 저장 줄 세우기(lib/saves.ts)를 화면과 잇습니다
+  useEffect(() => {
+    onStatus(setStatus);
+    // 기다리던 저장은 화면이 가려질 때(다른 앱으로 가거나, 폰을 잠그거나, 탭을 닫을 때) 바로 보냅니다.
+    // 0.6초를 기다리는 사이에 브라우저가 멈추면 마지막에 고친 것이 사라질 수 있어서입니다.
+    // 화면으로 돌아오거나 연결이 돌아오면, 보내지 못한 것을 기다리지 않고 바로 다시 보냅니다
+    const flush = () => sendNow();
+    const seen = () => sendNow(document.visibilityState !== "hidden");
+    const online = () => sendNow(true);
+    // 아직 저장되지 않은 것이 있는데 창을 닫거나 새로고침하려 하면, 브라우저가 한 번 물어보게 합니다
+    // (returnValue 는 preventDefault 만으로는 묻지 않는 브라우저를 위한 것입니다)
+    const leaving = (e: BeforeUnloadEvent) => { if (unsaved()) { sendNow(); e.preventDefault(); e.returnValue = ""; } };
+    document.addEventListener("visibilitychange", seen);
+    window.addEventListener("pagehide", flush);
+    window.addEventListener("online", online);
+    window.addEventListener("beforeunload", leaving);
+    return () => {
+      onStatus(null);
+      document.removeEventListener("visibilitychange", seen);
+      window.removeEventListener("pagehide", flush);
+      window.removeEventListener("online", online);
+      window.removeEventListener("beforeunload", leaving);
+    };
   }, []);
-  const app = useMemo(() => (uid ? { uid, setStatus, queue } : null), [uid, queue]);
+  const app = useMemo(() => (uid ? { uid, setStatus, queue } : null), [uid]);
 
   if (!configured)
     return (

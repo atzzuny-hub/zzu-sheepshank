@@ -43,7 +43,8 @@ export default function Home() {
   const [log, setLog] = useState<{ tasks: TimeTask[]; slots: Record<string, string> } | null>(null);
   const [prevFocus, setPrevFocus] = useState(0);
   const [cat, setCat] = useState<string | null>(null);
-  const edited = useRef(false);
+  // 기록을 불러오는 사이에 여기서 고친 체크와 한 줄. 늦게 온 기록으로 화면을 바꿀 때 이것들은 그 위에 다시 얹습니다
+  const edits = useRef({ checks: new Map<string, boolean>(), notes: new Map<number, string>() });
   // 화면을 켜 둔 채 날이 바뀌면 노트 카드도 따라갑니다. 달력이 이번 달을 보여 주고 있던 때에만 옮기고(다른 달을 넘겨 보던 중이면 그대로 둡니다),
   // 고른 날은 오늘을 고르고 있었거나 달이 넘어갔을 때 새 오늘로 옮깁니다
   const [seen, setSeen] = useState(t);
@@ -59,17 +60,19 @@ export default function Home() {
 
   useEffect(() => {
     let live = true;
-    edited.current = false;
+    const kept = { checks: new Map<string, boolean>(), notes: new Map<number, string>() };
+    edits.current = kept;
     const from = new Date(t.y, t.m, t.d - GRAPH_DAYS + 1);
     Promise.all([
       getPlan(), getKeyActions(), getMonth(t.y, t.m), getJournal(date),
       getChecksBetween(ymd(from.getFullYear(), from.getMonth(), from.getDate()), date),
     ])
       .then(([p, keys, mo, jr, cs]) => {
-        // 다른 화면에 다녀오면 다시 불러옵니다. 그 사이에 여기서 고친 게 있으면 늦게 온 값으로 덮지 않습니다
-        if (!live || edited.current) return;
+        // 다른 화면에 다녀오면 다시 불러옵니다. 그 사이에 여기서 고친 게 있으면 늦게 온 값 위에 다시 얹습니다
+        if (!live) return;
+        kept.checks.forEach((on, k) => { if (on) cs.add(k); else cs.delete(k); });
         setAreas(p.areas); setHabits(keys); setFuture(p.future);
-        setPhrase(mo.phrase); setNotes(mo.notes); setChecks(cs); setJ(jr); setReady(true);
+        setPhrase(mo.phrase); setNotes({ ...mo.notes, ...Object.fromEntries(kept.notes) }); setChecks(cs); setJ(jr); setReady(true);
       })
       .catch(() => live && setStatus("불러오지 못했어요. 새로고침해 보세요."));
     return () => { live = false; };
@@ -100,7 +103,7 @@ export default function Home() {
   const done = ids.filter((id) => checks.has(`${date}|${id}`)).length; // 오늘 지킨 일의 수
   function toggle(id: string) {
     const k = `${date}|${id}`, on = !checks.has(k);
-    edited.current = true;
+    edits.current.checks.set(k, on);
     setChecks((p) => { const s = new Set(p); if (on) s.add(k); else s.delete(k); return s; });
     queue(`check:${date}:${id}`, () => setCheck(uid, date, id, on));
   }
@@ -124,8 +127,7 @@ export default function Home() {
     setView({ y: view.y + Math.floor(m / 12), m: ((m % 12) + 12) % 12 });
   }
   function onNote(v: string) {
-    edited.current = true;
-    if (thisMonth) setNotes((p) => ({ ...p, [day]: v }));
+    if (thisMonth) { edits.current.notes.set(day, v); setNotes((p) => ({ ...p, [day]: v })); }
     else setFar((p) => (p && p.key === vkey ? { ...p, notes: { ...p.notes, [day]: v } } : p));
     queue(`note:${dayDate}`, () => saveNote(uid, dayDate, v));
   }

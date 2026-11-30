@@ -1,6 +1,10 @@
 import { sb, ok } from "./supabase";
+import { settle } from "./saves";
 import { ymd, ym, daysIn, type Area, type Action, type Journal } from "./util";
 import { NO_GOALS, type Glucose, type Goals, type Weight } from "./health";
+
+// 조금 모았다가 보내는 저장(한 줄, 체크, 모멘텀 글, 시간 기록, 건강 메모)이 있는 표는, 불러오기 전에 settle() 로 그 저장이 끝나기를 기다립니다.
+// 방금 고친 것이 아직 가는 중인데 옛 기록을 불러와 화면을 덮어쓰는 일이 없게 하려는 것입니다
 
 /* ---------- 계획 ---------- */
 export async function getPlan() {
@@ -43,6 +47,7 @@ export const deleteAction = (id: string) => ok(sb().from("actions").delete().eq(
 
 /* ---------- 노트 (한 달) ---------- */
 export async function getMonth(y: number, m: number) {
+  await settle();
   const from = ymd(y, m, 1), to = ymd(y, m, daysIn(y, m));
   const [days, checks, month] = await Promise.all([
     ok(sb().from("days").select("date,note").gte("date", from).lte("date", to)),
@@ -74,6 +79,7 @@ export const setCheck = (uid: string, date: string, action_id: string, on: boole
 // 날짜 구간에 체크된 지킬 일을 "2026-11-27|<지킬 일 id>" 꼴로 모읍니다. 메인의 오늘 할 일과 실천 그래프에 씁니다.
 // 한 번에 받을 수 있는 줄 수가 1000줄이라, 그보다 많으면 이어서 더 받습니다
 export async function getChecksBetween(from: string, to: string) {
+  await settle();
   const PAGE = 1000, set = new Set<string>();
   for (let at = 0; ; at += PAGE) {
     const rows = await ok(
@@ -86,6 +92,7 @@ export async function getChecksBetween(from: string, to: string) {
 
 /* ---------- 모멘텀 ---------- */
 export async function getJournal(date: string): Promise<Journal> {
+  await settle();
   const r = await ok(sb().from("journals").select("pour,listen,teach").eq("date", date).maybeSingle());
   return { pour: r?.pour ?? "", listen: r?.listen ?? "", teach: r?.teach ?? "" };
 }
@@ -96,6 +103,7 @@ export const saveJournal = (uid: string, date: string, j: Journal) =>
 
 // 가장 최근에 모멘텀 글을 쓴 날들 (최근 날짜부터 몇 개만). 모멘텀 화면 아래의 목록에 씁니다.
 export async function getRecentJournals(limit: number): Promise<(Journal & { date: string })[]> {
+  await settle();
   const rows = await ok(sb().from("journals").select("date,pour,listen,teach").order("date", { ascending: false }).limit(limit));
   return (rows ?? []).map((r) => ({ date: String(r.date), pour: r.pour ?? "", listen: r.listen ?? "", teach: r.teach ?? "" }));
 }
@@ -103,6 +111,7 @@ export async function getRecentJournals(limit: number): Promise<(Journal & { dat
 /* ---------- 시간 ---------- */
 export type TimeTask = { id: string; text: string; color: string; state: 0 | 1 | 2; ref?: string };
 export async function getTimelog(date: string) {
+  await settle();
   const r = await ok(sb().from("timelogs").select("tasks,slots").eq("date", date).maybeSingle());
   return { tasks: (r?.tasks ?? []) as TimeTask[], slots: (r?.slots ?? {}) as Record<string, string> };
 }
@@ -113,6 +122,7 @@ export const saveTimelog = (uid: string, date: string, tasks: TimeTask[], slots:
 
 // 그날 노트에 체크된 지킬 일의 id 들
 export async function getChecksOn(date: string) {
+  await settle();
   const rows = await ok(sb().from("checks").select("action_id").eq("date", date));
   return new Set((rows ?? []).map((r) => r.action_id as string));
 }
@@ -129,6 +139,7 @@ async function allRows<T>(page: (from: number, to: number) => PromiseLike<{ data
 
 // 날짜 구간의 시간 기록 (날짜순). 건강 화면이 운동 시간을 셀 때 씁니다
 export async function getTimelogs(from: string, to: string) {
+  await settle();
   const rows = await allRows((a, b) => sb().from("timelogs").select("date,tasks,slots").gte("date", from).lte("date", to).order("date").range(a, b));
   return rows.map((r) => ({ date: String(r.date), tasks: (r.tasks ?? []) as TimeTask[], slots: (r.slots ?? {}) as Record<string, string> }));
 }
@@ -174,6 +185,7 @@ export async function getGoals(): Promise<Goals> {
 export const saveGoals = (uid: string, g: Goals) => ok(sb().from("health_goals").upsert({ user_id: uid, ...g }));
 
 export async function getHealthNote(date: string) {
+  await settle();
   const r = await ok(sb().from("health_notes").select("note").eq("date", date).maybeSingle());
   return (r?.note as string | undefined) ?? "";
 }
