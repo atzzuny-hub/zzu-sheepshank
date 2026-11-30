@@ -859,14 +859,16 @@ dialog.tm-sheet { padding: 18px 16px 16px; }
 .he .lbl small { font-size: 12px; font-weight: 400; }
 .he .hand { font-family: var(--hand); font-weight: 400; }
 .he-stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; margin-bottom: 14px; }
-.he-stat { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: end; gap: 6px 10px; padding: 12px 16px 14px; color: var(--ink); text-decoration: none; }
+.he-stat { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 6px 10px; padding: 12px 16px 14px; color: var(--ink); text-decoration: none; }
 a.he-stat:hover { border-color: var(--ink); }
-.he-stat .lbl { grid-column: 1 / -1; }
+.he-stat .lbl, .he-stat .he-foot { flex: 0 0 100%; }
+.he-stat .he-num { flex: 1 1 auto; }
+.he-stat .spark, .he-stat .bars, .he-stat .he-side { margin-left: auto; }
 .he-num { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 8px; margin: 0; font-family: var(--hand); font-size: 36px; line-height: 1; white-space: nowrap; }
 .he-num small { font-family: var(--sans); font-size: 13px; color: var(--muted); }
 .he-num.big { font-size: 52px; }
 .he-num .he-badge { align-self: center; }
-.he-foot { grid-column: 1 / -1; font-size: 12px; color: var(--muted); }
+.he-foot { font-size: 12px; color: var(--muted); }
 .spark { width: 84px; height: 28px; overflow: visible; }
 .spark polyline { fill: none; stroke: var(--up); stroke-width: 1.8; stroke-linejoin: round; stroke-linecap: round; }
 .bars { display: flex; align-items: flex-end; gap: 4px; width: 64px; height: 30px; }
@@ -1008,6 +1010,76 @@ dialog.tm-sheet:has(.he-form) { padding: 22px 22px 20px; }
   dialog.tm-sheet:has(.he-form) { padding: 20px 16px calc(18px + env(safe-area-inset-bottom, 0px)); }
 }
 
+/* health: 메인의 기간 단추 옆에 놓이는, 통계 화면으로 가는 단추 */
+.he-acts { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.he a.he-jump { display: inline-flex; align-items: center; gap: 6px; min-height: 32px; padding: 0 14px; border-color: var(--pen); color: var(--pen); font-weight: 600; white-space: nowrap; }
+.he a.he-jump:hover { background: color-mix(in srgb, var(--pen) 10%, var(--panel)); }
+.he-jump .ico { width: 16px; height: 16px; }
+
+/* health: 통계 화면. 숫자 카드 네 장, 그래프 세 장(혈당, 몸무게, 운동), 그 아래 한마디·변화 요약·내려받기 */
+.he-pick { min-height: 34px; padding: 0 12px; border: 1px solid var(--rule); border-radius: 999px; background: var(--panel); color: var(--ink); font: inherit; font-size: 13px; }
+.he-cheerline { margin: -6px 0 18px; font-size: 26px; }
+.he-body[inert] { opacity: .55; }
+.he-side { display: grid; gap: 2px; justify-items: end; font-size: 12px; color: var(--muted); white-space: nowrap; font-variant-numeric: tabular-nums; }
+.he-side b { margin-left: 3px; font-weight: 600; color: var(--ink); }
+.he-g3 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; margin-bottom: 14px; }
+.he-g3 > .blk { display: flex; flex-direction: column; }
+.he-g3 > .blk:nth-child(3) { grid-column: 1 / -1; }
+@container (min-width: 1000px) {
+  .he-g3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .he-g3 > .blk:nth-child(3) { grid-column: auto; }
+}
+/* 그래프 아래의 세 칸: 이름, 값, 덧붙임(날짜) */
+.he-trio { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); margin: 12px 0 0; padding-top: 12px; border-top: 1px solid var(--rule); text-align: center; }
+.he-trio div + div { border-left: 1px solid var(--rule); }
+.he-trio dt { font-size: 12px; color: var(--muted); }
+.he-trio dd { margin: 4px 0 0; font-family: var(--hand); font-size: 26px; line-height: 1.1; white-space: nowrap; }
+.he-trio dd small { margin-left: 3px; font-family: var(--sans); font-size: 11px; color: var(--muted); }
+.he-trio div > small { display: block; margin-top: 2px; font-size: 11px; color: var(--muted); }
+.he-trio .none { color: var(--muted); }
+/* 막대 그래프 (운동 시간) */
+.bgraph { position: relative; flex: 1; min-width: 0; }
+.bgraph svg { position: absolute; inset: 0; display: block; overflow: visible; }
+.bgraph line { stroke: var(--rule); stroke-width: 1; }
+.bgraph line.grid { stroke-dasharray: 2 4; }
+.bgraph text { fill: var(--muted); font-family: var(--sans); font-size: 11px; font-variant-numeric: tabular-nums; }
+.bgraph rect { fill: var(--up); }
+.bgraph .msg { display: grid; place-content: center; min-height: inherit; margin: 0; text-align: center; }
+/* 변화 요약: 묶음마다 막대 셋(혈당, 몸무게, 운동)과 그 아래의 숫자. 맨 위는 색의 이름표 */
+.gbars { flex: 1; display: flex; flex-direction: column; }
+.gbars ul { list-style: none; margin: 0; padding: 0; font-size: 11px; color: var(--muted); }
+.gbars > ul { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 4px 12px; margin-bottom: 8px; }
+.gbars ul i { display: inline-block; flex: none; width: 8px; height: 8px; margin-right: 5px; border-radius: 50%; }
+.gbars > ol { flex: 1; display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 8px; list-style: none; margin: 0; padding: 0; }
+.gbars > ol > li { display: grid; grid-template-rows: minmax(72px, 1fr) auto auto; justify-items: center; gap: 6px; }
+.gbars > ol > li > span { display: flex; align-items: flex-end; justify-content: center; gap: 4px; width: 100%; height: 100%; border-bottom: 1px solid var(--rule); }
+.gbars > ol > li > span i { width: min(16px, 26%); border-radius: 3px 3px 0 0; }
+.gbars b { font-family: var(--hand); font-weight: 400; font-size: 20px; line-height: 1; }
+.gbars ol ul { display: grid; gap: 1px; font-variant-numeric: tabular-nums; }
+.gbars ol ul li { display: flex; align-items: center; color: var(--ink); white-space: nowrap; }
+.gbars .name { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.gbars i.pen { background: var(--pen); }
+.gbars i.violet { background: var(--violet); }
+.gbars i.up { background: var(--up); }
+/* 한마디와 내려받기 */
+.he-insight { --sheep-bg: var(--panel); }
+.he-insight ul { display: grid; gap: 8px; list-style: none; margin: 0; padding: 0; }
+.he-insight li { display: flex; align-items: flex-start; gap: 8px; font-size: 13px; word-break: keep-all; }
+.he-insight li .ico { flex: none; width: 18px; height: 18px; color: var(--up); }
+.he-noted { margin: 12px 0 0; padding: 8px 12px; border-radius: 10px; background: var(--paper); font-size: 13px; }
+.he-insight .sheep { align-self: flex-end; width: 96px; height: auto; margin-top: auto; padding-top: 8px; }
+.he-data p { margin: 0 0 14px; font-size: 13px; color: var(--muted); word-break: keep-all; }
+.he-data .btn { margin-top: auto; min-height: 44px; }
+.he-data .btn.primary { background: var(--pen); border-color: var(--pen); color: var(--paper); font-weight: 600; }
+.he-data .btn:disabled { opacity: .4; cursor: default; }
+@media (max-width: 859px) {
+  .he a.he-jump { min-height: 40px; }
+  .he-pick { flex: 1; min-height: 44px; font-size: 15px; }
+  .he-cheerline { margin: 0 0 12px; font-size: 22px; }
+  .he-g3 { grid-template-columns: minmax(0, 1fr); gap: 12px; margin-bottom: 12px; }
+  .he-trio dd { font-size: 23px; }
+}
+
 /* ---------- 틀 ----------
    폰과 좁은 창: 위에 로고 줄(오른쪽에 메뉴 ⋯), 아래에 고정 탭바.
    넓은 창(1100px 이상): 왼쪽에 옆줄. 표가 좁아지지 않도록 859px 가 아니라 1100px 에서 나눕니다. */
@@ -1038,11 +1110,12 @@ dialog.tm-sheet:has(.he-form) { padding: 22px 22px 20px; }
 /* 옆줄의 그림(문구, 별, 언덕 위의 양)은 넓은 창의 옆줄에서만 보입니다 */
 .side-art { display: none; position: relative; padding: 24px 10px 0; }
 .side-art p { margin: 0; font-family: var(--hand); font-size: 22px; line-height: 1.25; color: var(--pen); }
-.side-art svg { display: block; fill: none; stroke: var(--ink); stroke-width: 1.4; stroke-linecap: round; stroke-linejoin: round; }
-.side-art .twinkle { position: absolute; top: 12px; right: 22px; width: 16px; height: 16px; stroke: var(--pen); stroke-width: 1.6; }
+.side-art .twinkle { position: absolute; top: 12px; right: 22px; display: block; width: 16px; height: 16px; fill: none; stroke: var(--pen); stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
 .side-art .sheep { width: 100%; height: auto; margin-top: 6px; }
-.side-art .face { fill: var(--paper); }
-.side-art .eye { fill: var(--ink); stroke: none; }
+/* 양 그림 (components/Sheep.tsx). 얼굴은 몸의 선을 가리도록 그림이 놓인 곳의 바탕색으로 채웁니다 */
+.sheep { display: block; fill: none; stroke: var(--ink); stroke-width: 1.4; stroke-linecap: round; stroke-linejoin: round; }
+.sheep .face { fill: var(--sheep-bg, var(--paper)); }
+.sheep .eye { fill: var(--ink); stroke: none; }
 .side-foot .status {
   position: fixed; z-index: 21; right: 12px; bottom: calc(var(--tab-h) + env(safe-area-inset-bottom, 0px) + 10px);
   max-width: calc(100vw - 24px); padding: 6px 12px; border: 1px solid var(--rule); border-radius: 999px;

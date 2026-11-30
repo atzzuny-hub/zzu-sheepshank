@@ -51,9 +51,13 @@ export default function HealthPage() {
         </div>
         <p className="motto">건강한 몸이, 더 나은 하루를 만든다.</p>
       </div>
-      <span className="seg" role="group" aria-label="보는 기간">
-        {SPANS.map(([label, n]) => <button key={n} type="button" aria-pressed={span === n} onClick={() => setSpan(n)}>{label}</button>)}
-      </span>
+      <div className="he-acts">
+        <span className="seg" role="group" aria-label="보는 기간">
+          {SPANS.map(([label, n]) => <button key={n} type="button" aria-pressed={span === n} onClick={() => setSpan(n)}>{label}</button>)}
+        </span>
+        {/* 한 달(분기, 해) 단위로 모아 보는 통계 화면으로 */}
+        <Link className="btn he-jump" href="/health/stats"><Icon name="bars" />월간 통계 →</Link>
+      </div>
     </div>
   );
   if (glu.missing || wei.missing) return <section className="he">{head}<Missing /></section>;
