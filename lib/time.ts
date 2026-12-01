@@ -7,20 +7,22 @@ export const PER = 12; // 한 시간을 5분씩 열두 칸으로
 export const MIN = 60 / PER; // 한 칸의 길이 (분)
 export const ALL = 24 * PER; // 하루의 칸 수
 export const NEXT = (24 - START) * PER; // 이 칸부터는 다음 날 새벽입니다
-export const WHITE = "#FFFFFF", YELLOW = "#FFC533", BLUE = "#8FB8F0", RED = "#FF8F8F", GRAY = "#B9C0C8";
-export const COLORS = [WHITE, YELLOW, BLUE, RED, GRAY];
+// 초록은 건강관리의 색입니다. 예전에 쓰던 초록(#5FCB8E)과 눈으로는 거의 같지만 일부러 다른 값입니다.
+// 예전 값으로 저장된 것은 운동이 건강관리 안에 있던 때의 기록이라 하얀색(운동)으로 바꿔 읽으므로(아래 OLD_COLORS), 새 초록은 그 값과 달라야 합니다
+export const WHITE = "#FFFFFF", GREEN = "#62CC90", YELLOW = "#FFC533", BLUE = "#8FB8F0", RED = "#FF8F8F", GRAY = "#B9C0C8";
+export const COLORS = [WHITE, GREEN, YELLOW, BLUE, RED, GRAY];
 // 계획 탭의 영역 이름마다 정해 둔 색. 영역 이름을 바꾸거나 영역을 새로 만들면 여기도 같이 고쳐 주세요 (없는 이름은 회색 '기타'가 됩니다).
-// 한 색에 이름이 여럿이면 앞의 것이 그 색의 이름입니다. 운동은 예전의 건강관리에서 갈라져 나온 영역이라 같은 색을 씁니다
+// 한 색에 이름을 여럿 적으면 앞의 것이 그 색의 이름입니다
 export const AREA_COLORS: Record<string, string> = {
   "운동": WHITE,
-  "건강관리": WHITE,
+  "건강관리": GREEN,
   "꾸준한성장": YELLOW,
   "경제적성장": BLUE,
   "자기계발": RED,
 };
 export const areaColor = (name: string) => AREA_COLORS[name.replace(/\s/g, "")] ?? GRAY;
-// 예전에 쓰던 색: 건강관리는 초록색이었습니다. 그 색으로 저장된 할 일은 불러올 때 지금 색으로 바꿔 읽습니다
-// (그래야 예전 기록도 같은 색으로 보이고, 건강 화면이 운동 시간으로 계속 셉니다)
+// 예전에 쓰던 색: 운동이 건강관리 안에 있던 때에는 건강관리가 초록색(#5FCB8E)이었고, 그 색으로 적은 시간을 운동 시간으로 셌습니다.
+// 그 색으로 저장된 할 일은 불러올 때 하얀색(운동)으로 바꿔 읽습니다. 그래야 예전 기록이 건강 화면의 운동 시간으로 계속 세어집니다
 const OLD_COLORS: Record<string, string> = { "#5FCB8E": WHITE };
 export const unpackTasks = (raw: unknown): TimeTask[] =>
   (Array.isArray(raw) ? (raw as TimeTask[]) : []).map((t) => ({ ...t, color: OLD_COLORS[String(t.color).toUpperCase()] ?? t.color }));
