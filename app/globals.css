@@ -380,6 +380,10 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .hchips button:hover { border-color: var(--ink); }
 .hchips button i { width: 8px; height: 8px; border-radius: 50%; }
 .hchips button[aria-pressed="true"] { background: var(--pen); border-color: var(--pen); color: var(--paper); font-weight: 600; }
+/* 타임라인을 담는 상자. 기록이 다섯 줄 반을 넘으면 이 안에서만 스크롤합니다 (반 줄이 걸쳐 보여서 더 있다는 것을 알 수 있습니다) */
+.hscroll { max-height: 253px; margin: 0 0 12px; overflow-y: auto; scrollbar-width: thin; scrollbar-color: var(--rule) transparent; border-radius: 6px; }
+.hscroll:focus-visible { outline: 2px solid var(--pen); outline-offset: 2px; }
+.hscroll .hline { margin: 0; }
 .hline { position: relative; list-style: none; margin: 0 0 12px; padding: 0; }
 .hline::before { content: ""; position: absolute; left: 58px; top: 20px; bottom: 20px; width: 2px; background: var(--rule); }
 .hline li { display: grid; grid-template-columns: 44px 12px minmax(0, 1fr); align-items: center; gap: 0 9px; min-height: 46px; }
@@ -388,8 +392,6 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .hline i { position: relative; width: 12px; height: 12px; border-radius: 50%; box-shadow: 0 0 0 3px var(--panel), inset 0 0 0 1px var(--swatch-edge); }
 .hline .nm { font-family: var(--hand); font-size: 22px; line-height: 1.1; overflow-wrap: anywhere; }
 .hline .nm small { display: block; font-family: var(--sans); font-size: 11px; line-height: 1.3; color: var(--muted); }
-.hline .hl-more { display: block; min-height: 0; padding: 0 0 6px 65px; font-size: 12px; }
-.hl-more a { color: var(--muted); }
 .htime .msg { margin: 4px 0 14px; }
 
 /* 소개로 가는 카드. 밤하늘은 소개 화면과 같은 그림(.ab-*)을 작게 줄여 씁니다. 그림이 늘 어두워서 색은 고정입니다 */

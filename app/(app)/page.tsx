@@ -1,6 +1,6 @@
 "use client";
 import Link from "next/link";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useApp } from "@/components/Shell";
 import Knot, { XMark } from "@/components/Knot";
 import Icon from "@/components/Icons";
@@ -20,7 +20,6 @@ const WRITE = [
   { name: "알아주기", title: "쏟아낸 마음을 알아주기", sub: "쏟아낸 글을 따라 쓰며 “그랬구나” 하고 알아줘요. 고치지 않아도 괜찮아요." },
   { name: "가르치기", title: "오늘 일을 매듭짓기", sub: "현자가 되어 마음을 바르게 고쳐먹고, 결론까지 써요." },
 ];
-const LOGS = 5; // 오늘 시간 카드에 보여 주는 기록의 수. 더 많으면 가장 최근 것들만 보여 줍니다
 
 export default function Home() {
   const { uid, queue, setStatus } = useApp();
@@ -86,6 +85,9 @@ export default function Home() {
       .catch(() => {});
     return () => { live = false; };
   }, [tl, logDate]);
+  // 오늘 시간 카드의 타임라인은 기록이 많으면 카드 안에서 스크롤합니다. 기록을 불러오거나 영역을 고를 때마다 가장 최근 기록이 보이게 맨 아래로 내려 둡니다
+  const scroll = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => { const el = scroll.current; if (el) el.scrollTop = el.scrollHeight; }, [log, cat, ready]);
   const thisMonth = view.y === t.y && view.m === t.m, vkey = ym(view.y, view.m);
   useEffect(() => {
     if (thisMonth) return;
@@ -292,16 +294,18 @@ export default function Home() {
               </div>
             )}
             {blocks.length ? (
-              <ol className="hline">
-                {blocks.length > LOGS && <li className="hl-more"><Link href="/time">앞의 기록 {blocks.length - LOGS}개 더 보기</Link></li>}
-                {blocks.slice(-LOGS).map((b) => (
-                  <li key={b.from}>
-                    <time>{clock(b.from)}{late ? b.from < NEXT && <small>어제</small> : b.from >= NEXT && <small>다음 날</small>}</time>
-                    <i style={{ background: colorOf(b.id) }} />
-                    <span className="nm">{lay!.byId.get(b.id)!.text || "이름 없음"}<small>({fmt(b.len)})</small></span>
-                  </li>
-                ))}
-              </ol>
+              // 기록이 많으면 이 상자 안에서만 스크롤합니다 (제목, 영역 단추, '기록 추가'는 그대로 있습니다)
+              <div className="hscroll" ref={scroll} tabIndex={0} role="group" aria-label={`오늘 적은 시간 ${blocks.length}개`}>
+                <ol className="hline">
+                  {blocks.map((b) => (
+                    <li key={b.from}>
+                      <time>{clock(b.from)}{late ? b.from < NEXT && <small>어제</small> : b.from >= NEXT && <small>다음 날</small>}</time>
+                      <i style={{ background: colorOf(b.id) }} />
+                      <span className="nm">{lay!.byId.get(b.id)!.text || "이름 없음"}<small>({fmt(b.len)})</small></span>
+                    </li>
+                  ))}
+                </ol>
+              </div>
             ) : (
               <p className="msg">{log ? "오늘은 아직 적은 시간이 없어요." : "불러오는 중…"}</p>
             )}
