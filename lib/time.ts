@@ -104,9 +104,9 @@ export const synced = (t: TimeTask, done: Set<string>): TimeTask =>
 // 계획이 바뀐 것을 할 일에 반영합니다.
 // - 가리키던 지킬 일이 계획에서 지워졌으면: 같은 이름의 지킬 일이 있으면 그 일에 다시 잇고(지웠다가 새로 만든 경우),
 //   없으면 계획과 이어지지 않은 일로 남깁니다. 다시 이은 일에 그날 한 기록(✓ 나 적은 시간)이 남아 있으면 체크도 되살립니다
-// - add: 아직 할 일에 없는 지킬 일을 넣고, 지워진 일 가운데 기록이 없는 것은 뺍니다. 이름만 같은 일도 지킬 일에 잇습니다.
-//   그날 할 일에서 직접 뺀 지킬 일(off)은 다시 넣지 않습니다
-// - align: 이어진 일의 이름과 색을 계획대로 맞추고, 직접 뺐던 지킬 일도 다시 넣습니다 ('계획의 지킬 일 불러오기'를 눌렀을 때)
+// - add (오늘의 할 일을 열 때): 아직 할 일에 없는 지킬 일을 넣고, 지워진 일 가운데 기록이 없는 것은 뺍니다. 이름만 같은 일도 지킬 일에 잇습니다.
+//   그날 할 일에서 직접 뺀 지킬 일(off)은 다시 넣지 않습니다. 계획에서 온 일의 색은 그 영역의 색을 따라가고, 색을 직접 골라 둔 일(own)만 그대로 둡니다
+// - align ('계획의 지킬 일 불러오기'를 눌렀을 때): 이어진 일의 이름과 색을 모두 계획대로 맞추고(직접 고른 색도), 직접 뺐던 지킬 일도 다시 넣습니다
 // done 은 그날 체크된 지킬 일들, busy 는 그날 시간을 적은 할 일인지.
 // 돌려주는 것: 맞춘 할 일들, 체크를 되살릴 지킬 일들(restore), 저장해야 할 만큼 달라졌는지(changed)
 export function reconcile(tasks: TimeTask[], habits: Habit[], o: { done: Set<string>; busy: (taskId: string) => boolean; add: boolean; align: boolean }) {
@@ -136,11 +136,13 @@ export function reconcile(tasks: TimeTask[], habits: Habit[], o: { done: Set<str
     if (!mine) {
       changed = true;
       const did = t.state === 1 || (t.state === 0 && o.busy(t.id)); // 그날 한 기록이 남아 있는지 (시간을 적었으면 한 것으로 봅니다)
-      n = { ...t, ref: k.id, color: k.color, state: o.done.has(k.id) || did ? 1 : t.state };
+      n = { id: t.id, text: t.text, color: k.color, state: o.done.has(k.id) || did ? 1 : t.state, ref: k.id }; // 새로 이은 일은 그 영역의 색으로
       if (did && !o.done.has(k.id)) restore.push(k.id);
     } else n = synced(t, o.done);
     const name = k.text.trim();
-    if (o.align && (n.color !== k.color || (name && n.text !== name))) { n = { ...n, color: k.color, text: name || n.text }; changed = true; }
+    if ((o.align || (o.add && !n.own)) && n.color !== k.color) { n = { ...n, color: k.color }; changed = true; } // 색은 영역의 색을 따라갑니다
+    if (o.align && n.own) { n = { id: n.id, text: n.text, color: n.color, state: n.state, ref: n.ref }; changed = true; } // 직접 고른 색이라는 표시를 지웁니다
+    if (o.align && name && n.text !== name) { n = { ...n, text: name }; changed = true; }
     out.push(n);
   }
   if (o.add) for (const k of habits) {

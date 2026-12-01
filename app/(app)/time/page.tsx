@@ -358,7 +358,7 @@ export default function TimePage() {
             <div className="tm-colors" role="group" aria-label={`${penTask.text} 색 바꾸기`}>
               {COLORS.map((c) => (
                 <button key={c} type="button" style={{ background: c }} aria-pressed={penTask.color === c} aria-label="이 색으로"
-                  onClick={() => patchTask(penTask.id, { color: c })} />
+                  onClick={() => patchTask(penTask.id, penTask.ref ? { color: c, own: true } : { color: c })} />
               ))}
             </div>
           )}

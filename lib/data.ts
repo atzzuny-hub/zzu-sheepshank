@@ -112,8 +112,9 @@ export async function getRecentJournals(limit: number): Promise<(Journal & { dat
 }
 
 /* ---------- 시간 ---------- */
-// ref 는 계획의 지킬 일을 가리킵니다. off 는 그날 할 일에서 직접 뺀 지킬 일의 자리 표시입니다 (화면에 보이지 않고, 저절로 다시 들어오지 않게만 합니다)
-export type TimeTask = { id: string; text: string; color: string; state: 0 | 1 | 2; ref?: string; off?: boolean };
+// ref 는 계획의 지킬 일을 가리킵니다. off 는 그날 할 일에서 직접 뺀 지킬 일의 자리 표시입니다 (화면에 보이지 않고, 저절로 다시 들어오지 않게만 합니다).
+// own 은 계획에서 온 일의 색을 직접 골라 바꿨다는 표시입니다 (이 표시가 없으면 색이 그 영역의 색을 따라갑니다)
+export type TimeTask = { id: string; text: string; color: string; state: 0 | 1 | 2; ref?: string; off?: boolean; own?: boolean };
 export async function getTimelog(date: string) {
   await settle();
   const r = await ok(sb().from("timelogs").select("tasks,slots").eq("date", date).maybeSingle());
