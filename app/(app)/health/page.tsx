@@ -92,7 +92,7 @@ export default function HealthPage() {
     : toGoal == null ? "목표 몸무게를 정하면 남은 무게가 여기에 보여요."
     : toGoal === 0 ? "목표 몸무게에 닿았어요." : `목표 ${wGoal}까지 ${Math.abs(toGoal).toFixed(1)}kg 남았어요.`;
 
-  /* ----- 운동: 시간 화면에서 운동 영역의 색으로 적은 시간 (10분이 한 칸) ----- */
+  /* ----- 운동: 시간 화면에서 운동 영역의 색으로 적은 시간 (칸 수로 셉니다. 한 시간이 PER 칸) ----- */
   const moveBy = new Map((logs ?? []).map((l) => [l.date, cellsOf(l.tasks, l.slots, MOVE)]));
   const moveOn = (ago: number) => moveBy.get(dayAgo(t, ago)) ?? 0;
   const sumFrom = (from: number, days: number) => Array.from({ length: days }, (_, i) => moveOn(from + i)).reduce((s, v) => s + v, 0);

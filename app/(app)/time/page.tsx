@@ -2,12 +2,14 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useApp } from "@/components/Shell";
 import { getChecksOn, getKeyActions, getPlan, getTimelog, saveTimelog, setCheck, type TimeTask } from "@/lib/data";
-import { ALL, COLORS, FOCUS, FOCUS_AREA, GRAY, NEXT, PER, START, areaColor, clock, colorName, dayLayout, fmt, focusCells, hourOf, type Block } from "@/lib/time";
+import { ALL, COLORS, FOCUS, FOCUS_AREA, GRAY, MIN, NEXT, PER, START, areaColor, clock, colorName, dayLayout, fmt, focusCells, hourOf, type Block } from "@/lib/time";
 import { useToday } from "@/lib/today";
 import { WD, p2, ymd, type Area } from "@/lib/util";
 
 const RING = 2 * Math.PI * 46; // 시간 통계 고리의 둘레 (반지름 46)
 const ERASE = "__erase";
+const HALF = 30 / MIN; // 30분의 칸 수. 새 기록의 처음 길이이고, 오늘은 지금보다 이만큼 앞에서 시작합니다
+const LENS = [10, 30, 60, 120].map((m) => m / MIN); // 기록 창에서 바로 고를 수 있는 길이 (칸 수)
 type Form = { task: string; from: number; len: number; orig?: Block }; // 폰에서 적거나 고치는 기록 하나
 // 계획에서 온 일을 그날의 체크(노트와 메인에서 한 것)와 맞춥니다: 체크돼 있으면 ✓, 체크가 풀렸으면 ✓ 를 지움
 const synced = (t: TimeTask, done: Set<string>): TimeTask =>
@@ -186,7 +188,7 @@ export default function TimePage() {
       if (end - s > best.len) best = { row, col: s % PER, len: end - s };
       s = end;
     }
-    if (best.len >= 2) (labels[best.row] ??= []).push({ col: best.col, len: best.len, text: byId.get(b.id)!.text });
+    if (best.len * MIN >= 20) (labels[best.row] ??= []).push({ col: best.col, len: best.len, text: byId.get(b.id)!.text }); // 20분보다 짧으면 이름이 들어갈 자리가 없습니다
   }
   const penTask = pen && pen !== ERASE ? byId.get(pen) : undefined;
 
@@ -208,11 +210,11 @@ export default function TimePage() {
   // 새 기록은 앞의 기록이 끝난 시각에서 이어 적습니다 (오늘은 지금보다 앞선 기록 가운데 마지막 것).
   // 이어 적을 기록이 없으면 오늘은 30분 전부터, 다른 날은 9시부터 시작합니다
   function openAdd() {
-    const now = new Date(), nowAt = ((now.getHours() - START + 24) % 24) * PER + Math.floor(now.getMinutes() / 10);
+    const now = new Date(), nowAt = ((now.getHours() - START + 24) % 24) * PER + Math.floor(now.getMinutes() / MIN);
     const prev = [...blocks].reverse().find((b) => !isToday || b.from + b.len <= nowAt + 1);
-    const from = prev ? prev.from + prev.len : isToday ? Math.max(0, nowAt - 3) : (9 - START) * PER;
+    const from = prev ? prev.from + prev.len : isToday ? Math.max(0, nowAt - HALF) : (9 - START) * PER;
     const at0 = Math.min(from, ALL - 1);
-    setForm({ task: penTask?.id ?? tasks[0]?.id ?? "", from: at0, len: Math.min(3, ALL - at0) });
+    setForm({ task: penTask?.id ?? tasks[0]?.id ?? "", from: at0, len: Math.min(HALF, ALL - at0) });
     dlg.current?.showModal();
   }
   function openEdit(b: Block) { setForm({ task: b.id, from: b.from, len: b.len, orig: b }); dlg.current?.showModal(); }
@@ -359,7 +361,8 @@ export default function TimePage() {
             ))}
             <button type="button" className="tm-pen erase" aria-pressed={pen === ERASE} onClick={() => setPen(ERASE)}>지우개</button>
           </div>
-          <div className="tm-grid" onPointerMove={move} onPointerCancel={() => { painting.current = null; }}>
+          {/* 한 줄(한 시간)의 칸 수는 --per 로 넘깁니다. 줄 긋는 방법은 globals.css 의 .tm-cell 에 있습니다 */}
+          <div className="tm-grid" style={{ ["--per" as string]: PER }} onPointerMove={move} onPointerCancel={() => { painting.current = null; }}>
             {Array.from({ length: 24 }, (_, r) => {
               const h = (START + r) % 24;
               return (
@@ -371,7 +374,8 @@ export default function TimePage() {
                   <div className="tm-cells">
                     {Array.from({ length: PER }, (_, c) => {
                       const i = r * PER + c, id = at(i);
-                      return <div key={c} className="tm-cell" data-i={i} style={id ? { background: byId.get(id)!.color } : undefined}
+                      // 칸이 좁아서, 마우스를 올리면 그 칸의 시각(09:35 같은)이 보이게 합니다
+                      return <div key={c} className="tm-cell" data-i={i} title={clock(i)} style={id ? { background: byId.get(id)!.color } : undefined}
                         onPointerDown={() => down(i)} />;
                     })}
                     {(labels[r] ?? []).map((l) => (
@@ -411,16 +415,16 @@ export default function TimePage() {
                 {Array.from({ length: 24 }, (_, r) => <option key={r} value={r}>{p2(hourOf(r * PER))}시{r * PER >= NEXT ? " (다음 날)" : ""}</option>)}
               </select>
               <select aria-label="시작하는 분" value={form.from % PER} onChange={(e) => setFrom(form.from - (form.from % PER) + Number(e.target.value))}>
-                {Array.from({ length: PER }, (_, c) => <option key={c} value={c}>{p2(c * 10)}분</option>)}
+                {Array.from({ length: PER }, (_, c) => <option key={c} value={c}>{p2(c * MIN)}분</option>)}
               </select>
             </div>
             <p className="lbl">길이 <b>{fmt(form.len)}</b><span>{clock(form.from)} ~ {form.from + form.len >= ALL ? "끝" : clock(form.from + form.len)}</span></p>
             <div className="tm-len">
-              <button type="button" aria-label="10분 줄이기" disabled={form.len <= 1} onClick={() => setLen(form.len - 1)}>−</button>
-              {[1, 3, 6, 12].map((n) => (
+              <button type="button" aria-label={`${MIN}분 줄이기`} disabled={form.len <= 1} onClick={() => setLen(form.len - 1)}>−</button>
+              {LENS.map((n) => (
                 <button key={n} type="button" aria-pressed={form.len === n} onClick={() => setLen(n)}>{fmt(n)}</button>
               ))}
-              <button type="button" aria-label="10분 늘리기" disabled={form.from + form.len >= ALL} onClick={() => setLen(form.len + 1)}>+</button>
+              <button type="button" aria-label={`${MIN}분 늘리기`} disabled={form.from + form.len >= ALL} onClick={() => setLen(form.len + 1)}>+</button>
             </div>
             {clash.length > 0 && <p className="msg" role="status">이 시간에 이미 {clash.join(", ")} 기록이 있어요. 저장하면 겹치는 부분이 이 기록으로 바뀌어요.</p>}
             <div className="dlg-actions">

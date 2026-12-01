@@ -656,8 +656,11 @@ a.btn.primary { color: var(--paper); }
 .tm-h { border: 0; border-right: 2px solid var(--ink); background: var(--grid); color: var(--muted); font-weight: 600; font-variant-numeric: tabular-nums; display: flex; align-items: center; justify-content: center; gap: 3px; padding: 0; }
 .tm-h small { font-size: 10px; font-weight: 400; }
 .tm-h.now { color: var(--pen); }
-.tm-cells { position: relative; display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); touch-action: pan-y; user-select: none; -webkit-user-select: none; }
+/* 한 줄은 한 시간이고 칸은 5분입니다 (칸 수 --per 는 시간 화면이 넘겨 줍니다). 줄은 10분마다 점선, 30분에는 실선, 5분 자리는 옅은 점선 */
+.tm-cells { position: relative; display: grid; grid-template-columns: repeat(var(--per, 12), minmax(0, 1fr)); touch-action: pan-y; user-select: none; -webkit-user-select: none; }
 .tm-cell { margin: 4px 0; border-right: 1px dotted var(--rule); cursor: crosshair; }
+.tm-cell:nth-child(odd) { border-right-color: color-mix(in srgb, var(--rule) 40%, transparent); }
+.tm-cell:nth-child(6) { border-right-style: solid; }
 .tm-lab { position: absolute; top: 0; bottom: 0; display: flex; align-items: center; justify-content: center; pointer-events: none; overflow: hidden; white-space: nowrap; padding: 0 6px; font-family: var(--hand); font-size: 21px; color: #1C2740; }
 @media (max-width: 859px) { .tm { grid-template-columns: minmax(0, 1fr); gap: 0; } }
 

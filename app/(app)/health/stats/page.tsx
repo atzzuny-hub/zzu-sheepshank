@@ -11,7 +11,7 @@ import {
   KIND_NAME, NO_GOALS, addDays, bandOf, between, bucketed, dayAgo, healthCsv, mean, monthDay, noTable, periodOf, shiftMonth, summary,
   type Glucose, type Goals, type Period, type PeriodKind, type Weight,
 } from "@/lib/health";
-import { MOVE, MOVE_AREA, cellsOf, fmt } from "@/lib/time";
+import { MIN, MOVE, MOVE_AREA, cellsOf, fmt } from "@/lib/time";
 import { useToday } from "@/lib/today";
 
 const KINDS: PeriodKind[] = ["month", "quarter", "year"];
@@ -29,7 +29,7 @@ export default function HealthStats() {
   const [goals, setGoals] = useState<Goals>(NO_GOALS);
   // 불러온 기록에는 그것이 어느 기간의 것인지(P)를 같이 둡니다. 기간을 바꾸면 새 기록이 올 때까지 앞의 것을 흐리게 보여 줍니다
   const [data, setData] = useState<{ P: Period; glucose: Glucose[]; weights: Weight[] } | null>(null);
-  const [moves, setMoves] = useState<{ P: Period; by: Map<string, number> } | null>(null); // 날짜마다 운동한 칸 수(10분이 한 칸)
+  const [moves, setMoves] = useState<{ P: Period; by: Map<string, number> } | null>(null); // 날짜마다 운동한 칸 수(한 칸은 MIN 분)
   const [missing, setMissing] = useState(false);
   const P = useMemo(() => periodOf(kind, at.y, at.m), [kind, at]);
   // 화면을 켜 둔 채 달(분기, 해)이 넘어가면, 지금 기간을 보고 있던 때에만 새 기간으로 옮깁니다 (지난 기간을 보던 중이면 그대로 둡니다)
@@ -119,7 +119,7 @@ export default function HealthStats() {
     { name: "혈당", unit: "mg/dL", tone: "pen", values: D.groups.map((b) => mean(between(g, b.from, b.to).map((r) => r.value))), text: (v: number) => String(Math.round(v)) },
     { name: "몸무게", unit: "kg", tone: "violet", values: D.groups.map((b) => mean(between(w, b.from, b.to).map((r) => r.value))), text: (v: number) => v.toFixed(1) },
     { name: "운동", unit: "하루 평균", tone: "up", text: (v: number) => `${Math.round(v)}분`,
-      values: D.groups.map((b) => (!by || b.from > end ? null : (cellsIn(b.from, b.to < end ? b.to : end) * 10) / daysFromTo(b.from, b.to < end ? b.to : end))) },
+      values: D.groups.map((b) => (!by || b.from > end ? null : (cellsIn(b.from, b.to < end ? b.to : end) * MIN) / daysFromTo(b.from, b.to < end ? b.to : end))) },
   ];
 
   /* ----- 한마디: 앞 기간과 견준 것을 있는 그대로 적습니다 ----- */
@@ -140,7 +140,7 @@ export default function HealthStats() {
   /* ----- 내려받기: 이 기간의 기록을 엑셀에서 열 수 있는 파일(CSV)로 ----- */
   const exportable = g.length + w.length + mNow > 0;
   function download() {
-    const moved = by ? [...by].filter(([d]) => d >= D.from && d <= D.to).map(([date, cells]) => ({ date, minutes: cells * 10 })) : [];
+    const moved = by ? [...by].filter(([d]) => d >= D.from && d <= D.to).map(([date, cells]) => ({ date, minutes: cells * MIN })) : [];
     const url = URL.createObjectURL(new Blob([healthCsv(g, w, moved)], { type: "text/csv;charset=utf-8" }));
     const a = document.createElement("a");
     a.href = url;
@@ -216,7 +216,7 @@ export default function HealthStats() {
           </section>
           <section className="blk">
             <h2><Icon name="move" />운동 시간 통계</h2>
-            {by ? <BarGraph bars={D.buckets.map((b) => ({ key: b.key, label: b.label, minutes: cellsIn(b.from, b.to) * 10 }))} name={`${D.name} 운동 시간`} />
+            {by ? <BarGraph bars={D.buckets.map((b) => ({ key: b.key, label: b.label, minutes: cellsIn(b.from, b.to) * MIN }))} name={`${D.name} 운동 시간`} />
               : <div className="bgraph" style={{ minHeight: 200 }}><p className="msg">불러오는 중…</p></div>}
             {trio([
               ["총 운동 시간", by && mNow ? fmt(mNow) : none],
