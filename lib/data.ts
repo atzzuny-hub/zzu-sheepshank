@@ -72,9 +72,10 @@ export const savePhrase = (uid: string, key: string, phrase: string) =>
     ? ok(sb().from("months").upsert({ user_id: uid, ym: key, phrase }))
     : ok(sb().from("months").delete().eq("ym", key));
 
+// 체크를 넣으려는 지킬 일이 그 사이에 계획에서 지워졌으면(오류 23503) 넣을 곳이 없으므로, 오류로 보지 않고 넘어갑니다
 export const setCheck = (uid: string, date: string, action_id: string, on: boolean) =>
   on
-    ? ok(sb().from("checks").upsert({ user_id: uid, date, action_id }))
+    ? ok(sb().from("checks").upsert({ user_id: uid, date, action_id })).catch((e) => { if ((e as { code?: string }).code !== "23503") throw e; return null; })
     : ok(sb().from("checks").delete().eq("date", date).eq("action_id", action_id));
 
 // 날짜 구간에 체크된 지킬 일을 "2026-11-27|<지킬 일 id>" 꼴로 모읍니다. 메인의 오늘 할 일과 실천 그래프에 씁니다.
@@ -110,7 +111,8 @@ export async function getRecentJournals(limit: number): Promise<(Journal & { dat
 }
 
 /* ---------- 시간 ---------- */
-export type TimeTask = { id: string; text: string; color: string; state: 0 | 1 | 2; ref?: string };
+// ref 는 계획의 지킬 일을 가리킵니다. off 는 그날 할 일에서 직접 뺀 지킬 일의 자리 표시입니다 (화면에 보이지 않고, 저절로 다시 들어오지 않게만 합니다)
+export type TimeTask = { id: string; text: string; color: string; state: 0 | 1 | 2; ref?: string; off?: boolean };
 export async function getTimelog(date: string) {
   await settle();
   const r = await ok(sb().from("timelogs").select("tasks,slots").eq("date", date).maybeSingle());

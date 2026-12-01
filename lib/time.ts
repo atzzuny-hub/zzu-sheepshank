@@ -92,3 +92,59 @@ export function dayLayout(tasks: TimeTask[], slots: Record<string, string>) {
   }
   return { byId, at, totals, used, blocks };
 }
+
+/* ----- 그날의 할 일을 계획의 지킬 일과 맞추기 ----- */
+// 계획에서 온 할 일은 ref 로 그 지킬 일을 가리키고, ✓ 는 그날의 체크(노트와 메인에서 긋는 X)와 같이 움직입니다
+export type Habit = { id: string; text: string; color: string }; // 계획의 지킬 일 하나와, 그 일이 속한 영역의 색
+// 이어져 있는 일의 ✓ 를 그날의 체크에 맞춥니다: 체크돼 있으면 ✓, 체크가 풀렸으면 ✓ 를 지움
+export const synced = (t: TimeTask, done: Set<string>): TimeTask =>
+  !t.ref ? t : done.has(t.ref) ? { ...t, state: 1 } : t.state === 1 ? { ...t, state: 0 } : t;
+// 계획이 바뀐 것을 할 일에 반영합니다.
+// - 가리키던 지킬 일이 계획에서 지워졌으면: 같은 이름의 지킬 일이 있으면 그 일에 다시 잇고(지웠다가 새로 만든 경우),
+//   없으면 계획과 이어지지 않은 일로 남깁니다. 다시 이은 일에 그날 한 기록(✓ 나 적은 시간)이 남아 있으면 체크도 되살립니다
+// - add: 아직 할 일에 없는 지킬 일을 넣고, 지워진 일 가운데 기록이 없는 것은 뺍니다. 이름만 같은 일도 지킬 일에 잇습니다.
+//   그날 할 일에서 직접 뺀 지킬 일(off)은 다시 넣지 않습니다
+// - align: 이어진 일의 이름과 색을 계획대로 맞추고, 직접 뺐던 지킬 일도 다시 넣습니다 ('계획의 지킬 일 불러오기'를 눌렀을 때)
+// done 은 그날 체크된 지킬 일들, busy 는 그날 시간을 적은 할 일인지.
+// 돌려주는 것: 맞춘 할 일들, 체크를 되살릴 지킬 일들(restore), 저장해야 할 만큼 달라졌는지(changed)
+export function reconcile(tasks: TimeTask[], habits: Habit[], o: { done: Set<string>; busy: (taskId: string) => boolean; add: boolean; align: boolean }) {
+  const byId = new Map(habits.map((k) => [k.id, k])), byText = new Map<string, Habit>();
+  habits.forEach((k) => { const name = k.text.trim(); if (name && !byText.has(name)) byText.set(name, k); });
+  const taken = new Set(tasks.map((t) => t.ref ?? "").filter((r) => byId.has(r))); // 이미 할 일이 가리키고 있는 지킬 일
+  const out: TimeTask[] = [], restore: string[] = [];
+  let changed = false;
+  for (const t of tasks) {
+    const mine = t.ref ? byId.get(t.ref) : undefined; // 지금 가리키는 지킬 일 (지워졌으면 없음)
+    if (t.off) { // 그날 할 일에서 뺀 지킬 일의 자리 표시
+      if (!mine) changed = true; // 그 지킬 일이 계획에서도 지워졌으면 자리 표시는 버립니다
+      else if (o.align) { changed = true; out.push({ id: t.id, text: mine.text.trim() || t.text, color: mine.color, state: o.done.has(mine.id) ? 1 : 0, ref: mine.id }); }
+      else out.push(t);
+      continue;
+    }
+    let k = mine;
+    if (!k && (t.ref || o.add)) { const same = byText.get(t.text.trim()); if (same && !taken.has(same.id)) { k = same; taken.add(same.id); } }
+    if (!k) {
+      if (!t.ref) { out.push(t); continue; } // 계획과 상관없이 적어 둔 일
+      changed = true; // 가리키던 일이 계획에서 지워졌고, 같은 이름의 일도 없음
+      if (o.add && t.state !== 1 && !o.busy(t.id)) continue; // 한 기록이 없으면 할 일에서도 뺍니다
+      out.push({ id: t.id, text: t.text, color: t.color, state: t.state });
+      continue;
+    }
+    let n = t;
+    if (!mine) {
+      changed = true;
+      const did = t.state === 1 || (t.state === 0 && o.busy(t.id)); // 그날 한 기록이 남아 있는지 (시간을 적었으면 한 것으로 봅니다)
+      n = { ...t, ref: k.id, color: k.color, state: o.done.has(k.id) || did ? 1 : t.state };
+      if (did && !o.done.has(k.id)) restore.push(k.id);
+    } else n = synced(t, o.done);
+    const name = k.text.trim();
+    if (o.align && (n.color !== k.color || (name && n.text !== name))) { n = { ...n, color: k.color, text: name || n.text }; changed = true; }
+    out.push(n);
+  }
+  if (o.add) for (const k of habits) {
+    const name = k.text.trim();
+    if (!name || taken.has(k.id)) continue;
+    out.push({ id: Math.random().toString(36).slice(2, 10), text: name, color: k.color, state: o.done.has(k.id) ? 1 : 0, ref: k.id });
+  }
+  return { tasks: out, restore, changed };
+}

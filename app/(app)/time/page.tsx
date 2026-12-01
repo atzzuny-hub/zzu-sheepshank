@@ -2,18 +2,23 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useApp } from "@/components/Shell";
 import { getChecksOn, getKeyActions, getPlan, getTimelog, saveTimelog, setCheck, type TimeTask } from "@/lib/data";
-import { ALL, COLORS, FOCUS, FOCUS_AREA, GRAY, MIN, NEXT, PER, START, WHITE, areaColor, clock, colorName, dayLayout, fmt, focusCells, hourOf, type Block } from "@/lib/time";
+import {
+  ALL, COLORS, FOCUS, FOCUS_AREA, GRAY, MIN, NEXT, PER, START, WHITE, areaColor, clock, colorName, dayLayout, fmt, focusCells, hourOf, reconcile, synced,
+  type Block, type Habit,
+} from "@/lib/time";
 import { useToday } from "@/lib/today";
-import { WD, p2, ymd, type Area } from "@/lib/util";
+import { WD, p2, ymd, type Action, type Area } from "@/lib/util";
 
 const RING = 2 * Math.PI * 46; // 시간 통계 고리의 둘레 (반지름 46)
 const ERASE = "__erase";
 const HALF = 30 / MIN; // 30분의 칸 수. 새 기록의 처음 길이이고, 오늘은 지금보다 이만큼 앞에서 시작합니다
 const LENS = [10, 30, 60, 120].map((m) => m / MIN); // 기록 창에서 바로 고를 수 있는 길이 (칸 수)
 type Form = { task: string; from: number; len: number; orig?: Block }; // 폰에서 적거나 고치는 기록 하나
-// 계획에서 온 일을 그날의 체크(노트와 메인에서 한 것)와 맞춥니다: 체크돼 있으면 ✓, 체크가 풀렸으면 ✓ 를 지움
-const synced = (t: TimeTask, done: Set<string>): TimeTask =>
-  !t.ref ? t : done.has(t.ref) ? { ...t, state: 1 } : t.state === 1 ? { ...t, state: 0 } : t;
+// 계획의 지킬 일마다, 그 일이 속한 영역의 색을 붙입니다
+const habitsOf = (keys: Action[], areas: Area[]): Habit[] => {
+  const areaName = new Map(areas.map((a) => [a.id, a.name]));
+  return keys.map((k) => ({ id: k.id, text: k.text, color: areaColor(areaName.get(k.area_id ?? "") ?? "") }));
+};
 
 export default function TimePage() {
   const { uid, queue, setStatus } = useApp();
@@ -49,25 +54,30 @@ export default function TimePage() {
     setReady(false);
     dlg.current?.close(); // 기록 창을 연 채로 날이 넘어갔으면 닫습니다. 창에 고른 일은 앞의 날 것이라 새 날에 저장하면 안 됩니다
     const before = new Date(day.y, day.m, day.d - 1); // 집중 시간을 견줄 전날
-    Promise.all([getTimelog(date), getChecksOn(date), getTimelog(ymd(before.getFullYear(), before.getMonth(), before.getDate()))])
-      .then(([r, done, prev]) => {
+    Promise.all([
+      getTimelog(date), getChecksOn(date), getTimelog(ymd(before.getFullYear(), before.getMonth(), before.getDate())),
+      Promise.all([getKeyActions(), getPlan()]).catch(() => null), // 계획은 못 불러와도 화면을 막지 않습니다
+    ])
+      .then(([r, done, prev, pl]) => {
         if (!on) return;
-        r.tasks = r.tasks.map((t) => synced(t, done));
-        live.current = r; setTasks(r.tasks); setSlots(r.slots);
+        let list = r.tasks.map((t) => synced(t, done));
+        if (pl) {
+          // 계획이 바뀐 것을 할 일에 반영합니다: 지웠다가 새로 만든 지킬 일에 다시 잇고, 오늘은 새로 생긴 지킬 일도 넣습니다.
+          // 고쳐 이은 것은 바로 저장합니다 (그래야 다음에 열 때 같은 일을 되풀이하지 않습니다)
+          const [keys, p] = pl, used = new Set(Object.values(r.slots));
+          const fix = reconcile(r.tasks, habitsOf(keys, p.areas), { done, busy: (id) => used.has(id), add: isToday, align: false });
+          list = fix.tasks;
+          fix.restore.forEach((ref) => { done.add(ref); queue(`check:${date}:${ref}`, () => setCheck(uid, date, ref, true)); });
+          if (fix.changed) queue(`time:${date}`, () => saveTimelog(uid, date, list, r.slots));
+          setPlan({ areas: p.areas, keys: keys.map((k) => k.id) });
+        }
+        live.current = { tasks: list, slots: r.slots }; setTasks(list); setSlots(r.slots);
         setChecked(done); setPrevFocus(focusCells(prev.tasks, prev.slots));
-        setPen(r.tasks[0]?.id ?? null); setReady(true);
+        setPen(list.find((t) => !t.off)?.id ?? null); setReady(true);
       })
       .catch(() => on && setStatus("불러오지 못했어요. 새로고침해 보세요."));
     return () => { on = false; };
-  }, [date, day, setStatus]);
-  // 영역 이름과 지킬 일의 수는 맨 위 요약에만 쓰여서, 못 불러와도 화면을 막지 않습니다
-  useEffect(() => {
-    let on = true;
-    getPlan()
-      .then((p) => { if (on) setPlan({ areas: p.areas, keys: p.actions.filter((a) => a.is_key).map((a) => a.id) }); })
-      .catch(() => {});
-    return () => { on = false; };
-  }, []);
+  }, [date, day, isToday, uid, queue, setStatus]);
   // 화면을 켜 둔 채 시간이 흘러도 '지금' 표시가 따라가도록, 1분마다 그리고 화면으로 돌아올 때 시각을 다시 봅니다
   useEffect(() => {
     const tick = () => setNowHour(new Date().getHours());
@@ -109,23 +119,21 @@ export default function TimePage() {
     setPen(t.id);
     return t.id;
   }
-  // 계획 탭에서 별표로 뽑은 지킬 일을 할 일로 가져옵니다. 색은 그 일이 속한 영역의 색을 따릅니다.
+  // 계획 탭에서 별표로 뽑은 지킬 일을 할 일로 가져옵니다. 이미 있는 일은 이름과 색을 계획대로 맞추고, 없는 것만 새로 넣습니다.
+  // 색은 그 일이 속한 영역의 색을 따르고, 그날 이미 체크한 일은 ✓ 로 들어옵니다
   async function importPlan() {
     try {
-      const [keys, plan] = await Promise.all([getKeyActions(), getPlan()]);
-      const areaName = new Map(plan.areas.map((a) => [a.id, a.name]));
-      const colorOf = new Map(keys.map((k) => [k.text.trim(), areaColor(areaName.get(k.area_id ?? "") ?? "")]));
-      const refOf = new Map(keys.map((k) => [k.text.trim(), k.id]));
-      // 이미 있는 할 일은 색만 영역 색으로 맞추고, 없는 것만 새로 넣습니다
-      const kept = live.current.tasks.map((t) => (colorOf.has(t.text.trim()) ? { ...t, color: colorOf.get(t.text.trim())!, ref: refOf.get(t.text.trim()) } : t));
-      const have = new Set(kept.map((t) => t.text.trim()));
-      const add = keys.filter((k) => k.text.trim() && !have.has(k.text.trim())).map((k): TimeTask => ({
-        id: Math.random().toString(36).slice(2, 10), text: k.text.trim(), color: colorOf.get(k.text.trim())!, state: 0, ref: k.id,
-      }));
+      const [keys, p] = await Promise.all([getKeyActions(), getPlan()]);
       if (!keys.length) { setStatus("계획에 별표로 뽑은 일이 아직 없어요."); return; }
-      // 오늘 이미 체크한 일은 불러오자마자 ✓ 로 보이게 합니다
-      commit({ tasks: [...kept, ...add].map((t) => synced(t, checked)) });
-      if (!pen && add[0]) setPen(add[0].id);
+      const used = new Set(Object.values(live.current.slots));
+      const fix = reconcile(live.current.tasks, habitsOf(keys, p.areas), { done: checked, busy: (id) => used.has(id), add: true, align: true });
+      commit({ tasks: fix.tasks });
+      if (fix.restore.length) {
+        setChecked((c) => new Set([...c, ...fix.restore]));
+        fix.restore.forEach((ref) => queue(`check:${date}:${ref}`, () => setCheck(uid, date, ref, true)));
+      }
+      setPlan({ areas: p.areas, keys: keys.map((k) => k.id) });
+      if (!fix.tasks.some((t) => t.id === pen && !t.off)) setPen(fix.tasks.find((t) => !t.off)?.id ?? null); // 고르고 있던 일이 빠졌으면 첫 일을 고릅니다
     } catch { setStatus("계획을 불러오지 못했어요."); }
   }
   const patchTask = (id: string, p: Partial<TimeTask>) =>
@@ -147,7 +155,8 @@ export default function TimePage() {
   function removeTask(id: string) {
     const s = { ...live.current.slots };
     Object.keys(s).forEach((k) => { if (s[k] === id) delete s[k]; });
-    commit({ tasks: live.current.tasks.filter((t) => t.id !== id), slots: s });
+    // 계획에서 온 일은 자리 표시(off)를 남깁니다. 오늘은 할 일이 계획을 따라 저절로 채워지므로, 표시가 없으면 뺀 일이 다시 들어옵니다
+    commit({ tasks: live.current.tasks.flatMap((t): TimeTask[] => (t.id !== id ? [t] : t.ref ? [{ id: t.id, text: t.text, color: t.color, state: 0, ref: t.ref, off: true }] : [])), slots: s });
     if (pen === id) setPen(null);
   }
 
@@ -190,6 +199,7 @@ export default function TimePage() {
     }
     if (best.len * MIN >= 20) (labels[best.row] ??= []).push({ col: best.col, len: best.len, text: byId.get(b.id)!.text }); // 20분보다 짧으면 이름이 들어갈 자리가 없습니다
   }
+  const shown = tasks.filter((t) => !t.off); // 화면에 보이는 할 일 (그날 뺀 지킬 일의 자리 표시는 빼고)
   const penTask = pen && pen !== ERASE ? byId.get(pen) : undefined;
 
   /* ----- 맨 위 요약 ----- */
@@ -214,7 +224,7 @@ export default function TimePage() {
     const prev = [...blocks].reverse().find((b) => !isToday || b.from + b.len <= nowAt + 1);
     const from = prev ? prev.from + prev.len : isToday ? Math.max(0, nowAt - HALF) : (9 - START) * PER;
     const at0 = Math.min(from, ALL - 1);
-    setForm({ task: penTask?.id ?? tasks[0]?.id ?? "", from: at0, len: Math.min(HALF, ALL - at0) });
+    setForm({ task: penTask?.id ?? shown[0]?.id ?? "", from: at0, len: Math.min(HALF, ALL - at0) });
     dlg.current?.showModal();
   }
   function openEdit(b: Block) { setForm({ task: b.id, from: b.from, len: b.len, orig: b }); dlg.current?.showModal(); }
@@ -326,7 +336,7 @@ export default function TimePage() {
         <aside className="blk">
           <h2>할 일 <small className="w-hint">색 칸을 누르면 그 색으로 칠합니다</small><small className="p-hint">색 칸을 누르면 색을 바꿀 수 있어요</small></h2>
           <ul className="tm-tasks">
-            {tasks.map((t) => (
+            {shown.map((t) => (
               <li key={t.id}>
                 <button type="button" className="tm-box" onClick={() => setState(t, ((t.state + 1) % 3) as 0 | 1 | 2)}
                   aria-label={`${t.text}: ${["표시 없음", "했음", "못 함"][t.state]}`}>{["", "✓", "✕"][t.state]}</button>
@@ -356,7 +366,7 @@ export default function TimePage() {
 
         <div>
           <div className="tm-pens" role="group" aria-label="칠할 일 고르기">
-            {tasks.map((t) => (
+            {shown.map((t) => (
               <button key={t.id} type="button" className={`tm-pen${t.color === WHITE ? " pale" : ""}`} style={{ background: t.color }} aria-pressed={pen === t.id} onClick={() => setPen(t.id)}>
                 {t.text || "이름 없음"}
               </button>
@@ -398,7 +408,7 @@ export default function TimePage() {
             <h2>{form.orig ? "기록 고치기" : "기록 추가"}</h2>
             <p className="lbl">한 일</p>
             <div className="tm-chips" role="group" aria-label="한 일 고르기">
-              {tasks.map((t) => (
+              {shown.map((t) => (
                 <button key={t.id} type="button" className={`tm-pen${t.color === WHITE ? " pale" : ""}`} style={{ background: t.color }} aria-pressed={form.task === t.id}
                   onClick={() => setForm({ ...form, task: t.id })}>{t.text || "이름 없음"}</button>
               ))}

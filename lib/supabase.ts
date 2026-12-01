@@ -13,8 +13,9 @@ export function sb(): SupabaseClient {
 }
 
 /** Supabase 응답에서 오류가 있으면 던지고, 없으면 data 를 돌려줍니다. */
-export async function ok<T>(p: PromiseLike<{ data: T; error: { message: string } | null }>): Promise<T> {
+export async function ok<T>(p: PromiseLike<{ data: T; error: { message: string; code?: string } | null }>): Promise<T> {
   const { data, error } = await p;
-  if (error) throw new Error(error.message);
+  // code 는 데이터베이스가 붙인 오류 번호입니다 (예: 23503 = 가리키는 줄이 없음). 연결이 끊겨서 난 오류에는 없습니다
+  if (error) throw Object.assign(new Error(error.message), { code: error.code ?? "" });
   return data;
 }
