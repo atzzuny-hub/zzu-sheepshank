@@ -1,6 +1,6 @@
 import { sb, ok } from "./supabase";
 import { settle } from "./saves";
-import { packSlots, unpackSlots } from "./time";
+import { packSlots, unpackSlots, unpackTasks } from "./time";
 import { ymd, ym, daysIn, type Area, type Action, type Journal } from "./util";
 import { NO_GOALS, type Glucose, type Goals, type Weight } from "./health";
 
@@ -114,7 +114,7 @@ export type TimeTask = { id: string; text: string; color: string; state: 0 | 1 |
 export async function getTimelog(date: string) {
   await settle();
   const r = await ok(sb().from("timelogs").select("tasks,slots").eq("date", date).maybeSingle());
-  return { tasks: (r?.tasks ?? []) as TimeTask[], slots: unpackSlots(r?.slots) };
+  return { tasks: unpackTasks(r?.tasks), slots: unpackSlots(r?.slots) };
 }
 export const saveTimelog = (uid: string, date: string, tasks: TimeTask[], slots: Record<string, string>) =>
   tasks.length || Object.keys(slots).length
@@ -142,7 +142,7 @@ async function allRows<T>(page: (from: number, to: number) => PromiseLike<{ data
 export async function getTimelogs(from: string, to: string) {
   await settle();
   const rows = await allRows((a, b) => sb().from("timelogs").select("date,tasks,slots").gte("date", from).lte("date", to).order("date").range(a, b));
-  return rows.map((r) => ({ date: String(r.date), tasks: (r.tasks ?? []) as TimeTask[], slots: unpackSlots(r.slots) }));
+  return rows.map((r) => ({ date: String(r.date), tasks: unpackTasks(r.tasks), slots: unpackSlots(r.slots) }));
 }
 
 /* ---------- 건강 ---------- */

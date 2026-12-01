@@ -2,7 +2,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useApp } from "@/components/Shell";
 import { getChecksOn, getKeyActions, getPlan, getTimelog, saveTimelog, setCheck, type TimeTask } from "@/lib/data";
-import { ALL, COLORS, FOCUS, FOCUS_AREA, GRAY, MIN, NEXT, PER, START, areaColor, clock, colorName, dayLayout, fmt, focusCells, hourOf, type Block } from "@/lib/time";
+import { ALL, COLORS, FOCUS, FOCUS_AREA, GRAY, MIN, NEXT, PER, START, WHITE, areaColor, clock, colorName, dayLayout, fmt, focusCells, hourOf, type Block } from "@/lib/time";
 import { useToday } from "@/lib/today";
 import { WD, p2, ymd, type Area } from "@/lib/util";
 
@@ -281,6 +281,8 @@ export default function TimePage() {
           <div className="tm-donut" role="img" aria-label={pie.length ? `모두 ${fmt(used)}. ${pie.map((p) => `${p.name} ${fmt(p.cells)}`).join(", ")}` : "기록 없음"}>
             <svg viewBox="0 0 120 120" aria-hidden="true">
               <circle className="bg" cx="60" cy="60" r="46" />
+              {/* 고리의 안팎 가장자리에 긋는 옅은 테. 밝은 화면에서 하얀 조각이 빈 자리처럼 보이지 않게 합니다 (어두운 화면에서는 투명) */}
+              {pie.length > 0 && <circle className="rim" cx="60" cy="60" r="46" />}
               {pie.map((p) => <circle key={p.color} cx="60" cy="60" r="46" stroke={p.color} strokeDasharray={`${p.len} ${RING}`} strokeDashoffset={-p.off} />)}
             </svg>
             <span>{used ? <>총<br />{fmt(used)}</> : "기록 없음"}</span>
@@ -355,7 +357,7 @@ export default function TimePage() {
         <div>
           <div className="tm-pens" role="group" aria-label="칠할 일 고르기">
             {tasks.map((t) => (
-              <button key={t.id} type="button" className="tm-pen" style={{ background: t.color }} aria-pressed={pen === t.id} onClick={() => setPen(t.id)}>
+              <button key={t.id} type="button" className={`tm-pen${t.color === WHITE ? " pale" : ""}`} style={{ background: t.color }} aria-pressed={pen === t.id} onClick={() => setPen(t.id)}>
                 {t.text || "이름 없음"}
               </button>
             ))}
@@ -397,7 +399,7 @@ export default function TimePage() {
             <p className="lbl">한 일</p>
             <div className="tm-chips" role="group" aria-label="한 일 고르기">
               {tasks.map((t) => (
-                <button key={t.id} type="button" className="tm-pen" style={{ background: t.color }} aria-pressed={form.task === t.id}
+                <button key={t.id} type="button" className={`tm-pen${t.color === WHITE ? " pale" : ""}`} style={{ background: t.color }} aria-pressed={form.task === t.id}
                   onClick={() => setForm({ ...form, task: t.id })}>{t.text || "이름 없음"}</button>
               ))}
             </div>

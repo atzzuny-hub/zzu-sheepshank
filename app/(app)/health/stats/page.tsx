@@ -11,7 +11,7 @@ import {
   KIND_NAME, NO_GOALS, addDays, bandOf, between, bucketed, dayAgo, healthCsv, mean, monthDay, noTable, periodOf, shiftMonth, summary,
   type Glucose, type Goals, type Period, type PeriodKind, type Weight,
 } from "@/lib/health";
-import { MIN, MOVE, MOVE_AREA, cellsOf, fmt } from "@/lib/time";
+import { MIN, MOVE, cellsOf, fmt } from "@/lib/time";
 import { useToday } from "@/lib/today";
 
 const KINDS: PeriodKind[] = ["month", "quarter", "year"];
@@ -178,7 +178,7 @@ export default function HealthStats() {
             <span className="he-side"><span>최고 <b>{ws.max ? ws.max.value.toFixed(1) : "–"}</b></span><span>최저 <b>{ws.min ? ws.min.value.toFixed(1) : "–"}</b></span></span>
           </section>
           <section className="blk he-stat">
-            <span className="lbl"><Icon name="move" />운동 시간 <small>{MOVE_AREA}</small></span>
+            <span className="lbl"><Icon name="move" />운동 시간</span>
             <p className="he-num">
               {by ? fmt(mNow) : "–"}
               {by && mDelta !== 0 && (

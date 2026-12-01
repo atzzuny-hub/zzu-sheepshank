@@ -141,7 +141,7 @@ export default function HealthPage() {
           <Spark values={daily(W, t, span, true).map((d) => d.avg)} />
         </section>
         <Link className="blk he-stat" href="/time" aria-label={`운동 시간 ${fmt(mNow)}. 시간에서 자세히 보기`}>
-          <span className="lbl"><Icon name="move" />운동 시간 <small>{MOVE_AREA}</small></span>
+          <span className="lbl"><Icon name="move" />운동 시간</span>
           <p className="he-num hand">
             {logs ? fmt(mNow) : "–"}
             {logs && mDelta !== 0 && <span className={`hgain${mDelta < 0 ? " mute" : ""}`}>{mDelta > 0 ? "▲ +" : "▼ −"}{fmt(Math.abs(mDelta))}</span>}

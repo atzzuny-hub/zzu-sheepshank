@@ -7,19 +7,31 @@ export const PER = 12; // 한 시간을 5분씩 열두 칸으로
 export const MIN = 60 / PER; // 한 칸의 길이 (분)
 export const ALL = 24 * PER; // 하루의 칸 수
 export const NEXT = (24 - START) * PER; // 이 칸부터는 다음 날 새벽입니다
-export const GREEN = "#5FCB8E", YELLOW = "#FFC533", BLUE = "#8FB8F0", RED = "#FF8F8F", GRAY = "#B9C0C8";
-export const COLORS = [GREEN, YELLOW, BLUE, RED, GRAY];
-// 계획 탭의 영역 이름마다 정해 둔 색. 영역 이름을 바꾸면 여기도 같이 바꿔 주세요.
+export const WHITE = "#FFFFFF", YELLOW = "#FFC533", BLUE = "#8FB8F0", RED = "#FF8F8F", GRAY = "#B9C0C8";
+export const COLORS = [WHITE, YELLOW, BLUE, RED, GRAY];
+// 계획 탭의 영역 이름마다 정해 둔 색. 영역 이름을 바꾸거나 영역을 새로 만들면 여기도 같이 고쳐 주세요 (없는 이름은 회색 '기타'가 됩니다).
+// 한 색에 이름이 여럿이면 앞의 것이 그 색의 이름입니다. 운동은 예전의 건강관리에서 갈라져 나온 영역이라 같은 색을 씁니다
 export const AREA_COLORS: Record<string, string> = {
-  "건강관리": GREEN,
+  "운동": WHITE,
+  "건강관리": WHITE,
   "꾸준한성장": YELLOW,
   "경제적성장": BLUE,
   "자기계발": RED,
 };
 export const areaColor = (name: string) => AREA_COLORS[name.replace(/\s/g, "")] ?? GRAY;
-// 색의 이름은 그 색을 쓰는 영역의 이름입니다. 회색과 주인 없는 색은 기타
-export const colorName = (color: string, areas: Area[]) => (color === GRAY ? "기타"
-  : areas.find((a) => areaColor(a.name) === color)?.name || Object.keys(AREA_COLORS).find((k) => AREA_COLORS[k] === color) || "기타");
+// 예전에 쓰던 색: 건강관리는 초록색이었습니다. 그 색으로 저장된 할 일은 불러올 때 지금 색으로 바꿔 읽습니다
+// (그래야 예전 기록도 같은 색으로 보이고, 건강 화면이 운동 시간으로 계속 셉니다)
+const OLD_COLORS: Record<string, string> = { "#5FCB8E": WHITE };
+export const unpackTasks = (raw: unknown): TimeTask[] =>
+  (Array.isArray(raw) ? (raw as TimeTask[]) : []).map((t) => ({ ...t, color: OLD_COLORS[String(t.color).toUpperCase()] ?? t.color }));
+// 색의 이름은 그 색을 쓰는 영역의 이름입니다. 회색과 주인 없는 색은 기타.
+// 한 색을 쓰는 이름이 여럿이면, 계획에 지금 있는 영역 가운데 AREA_COLORS 에 먼저 적힌 것을 고릅니다
+export const colorName = (color: string, areas: Area[]) => {
+  if (color === GRAY) return "기타";
+  const names = Object.keys(AREA_COLORS).filter((k) => AREA_COLORS[k] === color);
+  for (const n of names) { const a = areas.find((x) => x.name.replace(/\s/g, "") === n); if (a) return a.name; }
+  return names[0] ?? "기타";
+};
 // 집중 시간으로 세는 영역. 이 영역의 색으로 적은 시간을 집중 시간으로 봅니다
 export const FOCUS_AREA = "자기계발", FOCUS = areaColor(FOCUS_AREA);
 
@@ -51,7 +63,7 @@ export function unpackSlots(raw: unknown) {
 }
 
 // 운동 시간으로 세는 영역. 건강 화면이 이 영역의 색으로 적은 시간을 운동 시간으로 봅니다
-export const MOVE_AREA = "건강관리", MOVE = areaColor(MOVE_AREA);
+export const MOVE_AREA = "운동", MOVE = areaColor(MOVE_AREA);
 
 // 하루치 기록에서 어느 색으로 적은 칸의 수
 export function cellsOf(tasks: TimeTask[], slots: Record<string, string>, color: string) {
