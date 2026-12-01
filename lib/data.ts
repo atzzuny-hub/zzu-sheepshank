@@ -42,7 +42,8 @@ export const addAction = async (area_id: string, text: string, sort: number) =>
   )) as Action;
 export const saveKeyOrder = (ids: string[]) =>
   Promise.all(ids.map((id, i) => ok(sb().from("actions").update({ key_sort: i + 1 }).eq("id", id))));
-export const updateAction = (id: string, patch: { text?: string; is_key?: boolean; key_sort?: number }) =>
+// area_id 를 바꾸면 그 일이 다른 영역으로 옮겨집니다 (같은 일로 남으므로 별표와 그어 둔 X 기록은 그대로입니다)
+export const updateAction = (id: string, patch: { text?: string; is_key?: boolean; key_sort?: number; area_id?: string; sort?: number }) =>
   ok(sb().from("actions").update(patch).eq("id", id));
 export const deleteAction = (id: string) => ok(sb().from("actions").delete().eq("id", id));
 

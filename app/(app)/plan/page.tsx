@@ -108,9 +108,17 @@ export default function PlanPage() {
     setActions((p) => p.map((x) => (x.id === it.id ? { ...x, is_key: !it.is_key } : x)));
     try { await updateAction(it.id, it.is_key ? { is_key: false } : { is_key: true, key_sort: Math.floor(Date.now() / 1000) }); setStatus("저장됨"); } catch { fail(); }
   }
-  // 폰에서는 × 를 잘못 누르기 쉬워서 한 번 더 물어봅니다. 지우면 그 일에 그어 둔 X 기록도 같이 사라집니다
+  // 일을 다른 영역으로 옮깁니다. 지우고 다시 적는 것과 달리 같은 일로 남아서, 별표와 그어 둔 X 기록이 그대로입니다.
+  // 옮겨 간 영역의 맨 아래에 놓습니다
+  async function moveAction(it: Action, areaId: string) {
+    const before = actions, sort = actions.reduce((m, x) => (x.area_id === areaId ? Math.max(m, x.sort + 1) : m), 0);
+    setActions((p) => [...p.filter((x) => x.id !== it.id), { ...(p.find((x) => x.id === it.id) ?? it), area_id: areaId, sort }]);
+    try { await updateAction(it.id, { area_id: areaId, sort }); setStatus("저장됨"); }
+    catch { setActions(before); fail(); } // 저장하지 못했으면 옮기기 전의 자리로 되돌립니다
+  }
+  // 지우면 그 일에 그어 둔 X 기록도 같이 사라지고 되돌릴 수 없어서, 한 번 더 물어봅니다 (4초 안에 다시 눌러야 지워집니다)
   async function removeAction(id: string) {
-    if (narrow && sure !== id) {
+    if (sure !== id) {
       setSure(id);
       setTimeout(() => setSure((s) => (s === id ? null : s)), 4000);
       return;
@@ -138,9 +146,10 @@ export default function PlanPage() {
         <input type="text" maxLength={20} value={a.name} placeholder="영역 이름" aria-label="영역 이름" data-area={a.id}
           onChange={(e) => nameArea(a.id, e.target.value)} />
         <span className="acnt" aria-label={`별표 ${keys}개, 할 일 ${its.length}개`}>★ {keys} / {its.length}</span>
-        <button type="button" className={`adel${sure === a.id ? " sure" : ""}`} aria-label={`${a.name || "영역"} 지우기`}
+        <button type="button" className={`adel${sure === a.id ? " sure" : ""}`}
+          aria-label={sure === a.id ? `${a.name || "영역"} 지우기. 그 안의 할 일과 그어 둔 X 기록도 같이 지워져요` : `${a.name || "영역"} 지우기`}
           onClick={() => removeArea(a)} onBlur={() => setSure(null)}>
-          {sure === a.id ? "할 일까지 지우기" : "×"}
+          {sure === a.id ? "할 일과 X 기록까지 지우기" : "×"}
         </button>
       </div>
       <ul className="items">
@@ -150,8 +159,20 @@ export default function PlanPage() {
               <Star />
             </button>
             <input type="text" maxLength={30} value={it.text} aria-label="할 일" onChange={(e) => editAction(it.id, e.target.value)} />
-            <button type="button" className={`idel${sure === it.id ? " sure" : ""}`} aria-label={`${it.text} 지우기`}
-              onClick={() => removeAction(it.id)} onBlur={() => setSure(null)}>{sure === it.id ? "지우기" : "×"}</button>
+            {/* 다른 영역으로 옮기기: 화살표 그림 위에 보이지 않는 고르기 상자를 겹쳐 두어, 누르면 영역 목록이 뜹니다 */}
+            {areas.length > 1 && (
+              <label className="imove" title="다른 영역으로 옮기기">
+                <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4 7h11M12 4l3 3-3 3M16 13H5M8 10l-3 3 3 3" /></svg>
+                <select value="" aria-label={`${it.text || "할 일"}: 다른 영역으로 옮기기`}
+                  onChange={(e) => { if (e.target.value) moveAction(it, e.target.value); }}>
+                  <option value="" disabled>옮길 영역</option>
+                  {areas.filter((x) => x.id !== a.id).map((x) => <option key={x.id} value={x.id}>{x.name || "이름 없는 영역"}</option>)}
+                </select>
+              </label>
+            )}
+            <button type="button" className={`idel${sure === it.id ? " sure" : ""}`}
+              aria-label={sure === it.id ? `${it.text} 지우기. 그어 둔 X 기록도 같이 지워져요` : `${it.text} 지우기`}
+              onClick={() => removeAction(it.id)} onBlur={() => setSure(null)}>{sure === it.id ? "X 기록까지 지우기" : "×"}</button>
           </li>
         ))}
         <li className="it add">

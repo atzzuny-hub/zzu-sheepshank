@@ -211,6 +211,14 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .it:hover .idel, .it:focus-within .idel { opacity: 1; }
 .idel:hover { color: var(--sun); }
 @media (hover: none) { .idel { opacity: .7; } }
+/* 일을 다른 영역으로 옮기는 단추. 화살표 그림 위에 보이지 않는 고르기 상자(select)가 겹쳐 있습니다 */
+.imove { position: relative; flex: none; display: grid; place-items: center; width: 30px; height: 30px; border-radius: 4px; color: var(--muted); opacity: 0; }
+.imove svg { width: 17px; height: 17px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+.imove select { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; font-size: 16px; }
+.it:hover .imove, .it:focus-within .imove { opacity: 1; }
+.imove:hover, .imove:focus-within { color: var(--pen); }
+.imove:focus-within { outline: 2px solid var(--pen); outline-offset: -2px; }
+@media (hover: none) { .imove { opacity: .7; } }
 .it.add { padding-left: 34px; }
 #links { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; overflow: visible; }
 #links path { fill: none; stroke: var(--ink); stroke-width: 1.5; stroke-linecap: round; }
@@ -826,6 +834,7 @@ dialog.tm-sheet { padding: 18px 16px 16px; }
   .it.key { background: linear-gradient(var(--hl), var(--hl)); }
   .star { width: 44px; height: 44px; }
   .it .idel { min-width: 44px; height: 44px; }
+  .it .imove { width: 44px; height: 44px; }
   .it.add { padding-left: 44px; }
 }
 @media (prefers-reduced-motion: reduce) { .fold { transition: none; } }
